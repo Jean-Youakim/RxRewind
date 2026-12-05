@@ -1,0 +1,135 @@
+{% extends "base.html" %}
+{% import "_ui.html" as ui %}
+{% block title %}Time travel{% endblock %}
+{% block content %}
+{{ ui.page_header('Time travel', 'Look at prices and stock as they were on any past date.') }}
+
+<div class="row g-4">
+  <!-- price on a date -->
+  <div class="col-xl-6">
+    <div class="card h-100">
+      <div class="card-header"><span><i class="bi bi-tag"></i> What did a medicine cost on a given day?</span></div>
+      <div class="card-body">
+        <form method="get" class="row g-2 mb-3 align-items-end">
+          <input type="hidden" name="batch_id" value="{{ batch_id or '' }}">
+          <input type="hidden" name="stock_date" value="{{ stock_date }}">
+          <div class="col-md-6">
+            <label class="form-label" for="ttMed">Medicine</label>
+            <select class="form-select" id="ttMed" name="medicine_id" required>
+              <option value="">Choose medicine...</option>
+              {% for m in medicines %}<option value="{{ m.medicine_id }}" {% if m.medicine_id == medicine_id %}selected{% endif %}>{{ m.name }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="col-8 col-md-4">
+            <label class="form-label" for="ttAsOf">Date</label>
+            <input class="form-control" id="ttAsOf" type="date" name="as_of" value="{{ as_of }}" max="{{ today }}">
+          </div>
+          <div class="col-4 col-md-2"><button class="btn btn-primary w-100">Show</button></div>
+        </form>
+
+        {% if medicine %}
+          <div class="result-box tone-accent">
+            {% if price %}
+              <div>{{ medicine.name }} on <strong>{{ as_of }}</strong> cost</div>
+              <div class="big">{{ price.unit_price|money }}</div>
+              <div class="small text-muted">price in force since {{ price.valid_from }} &middot; today: {{ medicine.unit_price|money }}</div>
+            {% else %}
+              <div>{{ medicine.name }} had no price yet on {{ as_of }} (it was added later).</div>
+            {% endif %}
+          </div>
+        {% else %}
+          {{ ui.empty_state('Choose a medicine and a date.', 'tag') }}
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <!-- batch stock on a date -->
+  <div class="col-xl-6">
+    <div class="card h-100">
+      <div class="card-header"><span><i class="bi bi-box-seam"></i> How much of a batch was on the shelf on a given day?</span></div>
+      <div class="card-body">
+        <form method="get" class="row g-2 mb-3 align-items-end">
+          <input type="hidden" name="medicine_id" value="{{ medicine_id or '' }}">
+          <input type="hidden" name="as_of" value="{{ as_of }}">
+          <div class="col-md-6">
+            <label class="form-label" for="ttBatch">Batch</label>
+            <select class="form-select" id="ttBatch" name="batch_id" required>
+              <option value="">Choose batch...</option>
+              {% for b in batches %}<option value="{{ b.batch_id }}" {% if b.batch_id == batch_id %}selected{% endif %}>{{ b.medicine }}, lot {{ b.lot_number }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="col-8 col-md-4">
+            <label class="form-label" for="ttStock">Date</label>
+            <input class="form-control" id="ttStock" type="date" name="stock_date" value="{{ stock_date }}" max="{{ today }}">
+          </div>
+          <div class="col-4 col-md-2"><button class="btn btn-primary w-100">Show</button></div>
+        </form>
+
+        {% if batch %}
+          <div class="result-box tone-ok">
+            <div>{{ batch.medicine }}, lot {{ batch.lot_number }}, on <strong>{{ stock_date }}</strong></div>
+            <div class="big">{{ stock.qty_as_of }} unit(s)</div>
+            <div class="small text-muted">received {{ batch.qty_received }} on {{ batch.received_date }} &middot; on hand today: {{ batch.qty_on_hand }}</div>
+          </div>
+        {% else %}
+          {{ ui.empty_state('Choose a batch and a date.', 'box-seam') }}
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <!-- history tables below the two cards -->
+  {% if medicine %}
+  <div class="col-xl-6">
+    <div class="card">
+      <div class="card-header">Full price history <span class="sub">{{ medicine.name }}</span></div>
+      <table class="table">
+        <thead><tr><th>Valid from</th><th class="num">Price</th><th class="num">Change</th><th>Changed by</th></tr></thead>
+        <tbody>
+        {% for h in history %}
+          <tr>
+            <td class="text-nowrap">{{ h.valid_from }}</td>
+            <td class="num">{{ h.unit_price|money }}</td>
+            <td class="num">
+              {% if h.previous_price is not none %}
+                {% set diff = h.unit_price - h.previous_price %}
+                <span class="{{ 'text-danger' if diff > 0 else 'text-success' }}">
+                  <i class="bi bi-arrow-{{ 'up' if diff > 0 else 'down' }}"></i> {{ '+' if diff > 0 else '-' }}${{ '%.2f'|format(diff|abs) }}</span>
+              {% else %}<span class="text-muted">first price</span>{% endif %}
+            </td>
+            <td>{{ h.changed_by or '-' }}</td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  {% endif %}
+
+  {% if batch %}
+  <div class="col-xl-6 {{ '' if medicine else 'offset-xl-6' }}">
+    <div class="card">
+      <div class="card-header">Every sale that drew from this batch <span class="sub">gray rows are after the chosen date</span></div>
+      {% if movements %}
+      <table class="table">
+        <thead><tr><th>Date</th><th>Sale</th><th class="num">Units taken</th><th class="num">Left after</th></tr></thead>
+        <tbody>
+        {% for mv in movements %}
+          <tr class="{{ 'row-later' if mv.sale_datetime|string > stock_date ~ ' 23:59:59' else '' }}">
+            <td class="text-nowrap">{{ ui.dt(mv.sale_datetime) }}</td>
+            <td><a href="{{ url_for('sales.detail', sale_id=mv.sale_id) }}">#{{ mv.sale_id }}</a></td>
+            <td class="num">{{ mv.qty_drawn }}</td>
+            <td class="num">{{ mv.remaining_after }}</td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+        {{ ui.empty_state('Nothing sold from this batch yet.', 'inbox') }}
+      {% endif %}
+    </div>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+{% import "_ui.html" as ui %}
+{% block title %}Ingredients & interactions{% endblock %}
+{% block content %}
+{{ ui.page_header('Ingredients & interactions', 'Active ingredients and the known interactions between them. Till warnings are worked out from these.') }}
+
+<div class="row g-4">
+  <!-- ingredients -->
+  <div class="col-xl-4">
+    <div class="card">
+      <div class="card-header">Active ingredients <span class="sub">{{ ingredients|length }}</span></div>
+      <div class="card-body border-bottom">
+        <form method="post" action="{{ url_for('ingredients.add') }}" class="d-flex gap-2">
+          <input class="form-control" name="name" placeholder="New ingredient name" required maxlength="100" aria-label="New ingredient name">
+          <button class="btn btn-primary"><i class="bi bi-plus-lg"></i> Add</button>
+        </form>
+      </div>
+      {% if ingredients %}
+      <div class="table-scroll">
+        <table class="table table-hover">
+          <thead><tr><th>Name</th><th class="num">Used in</th><th></th></tr></thead>
+          <tbody>
+          {% for i in ingredients %}
+            <tr>
+              <td><a href="{{ url_for('medicines.index', q=i.name) }}">{{ i.name }}</a></td>
+              <td class="num">{{ i.medicine_count }} medicine(s)</td>
+              <td class="row-actions">
+                <form method="post" action="{{ url_for('ingredients.delete', ingredient_id=i.ingredient_id) }}"
+                      onsubmit="return confirm('Delete {{ i.name }}?');">
+                  <button class="btn btn-sm btn-outline-danger">Delete</button>
+                </form>
+              </td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+        {{ ui.empty_state('No ingredients yet. Add the first one above.', 'diagram-3') }}
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- interactions -->
+  <div class="col-xl-8">
+    <div class="card">
+      <div class="card-header">Known interactions between ingredients</div>
+      <div class="card-body border-bottom">
+        <p class="text-muted small">Each interaction is entered once. Warnings at the till are worked out automatically for every medicine and brand that contains these ingredients.</p>
+        <form method="post" action="{{ url_for('ingredients.add_interaction') }}" class="row g-2 align-items-end">
+          <div class="col-md-6 col-lg-3">
+            <label class="form-label" for="ing1">Ingredient 1<span class="req">*</span></label>
+            <select class="form-select" id="ing1" name="ingredient_1" required>
+              <option value="">Ingredient 1...</option>
+              {% for i in ingredients %}<option value="{{ i.ingredient_id }}">{{ i.name }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="col-md-6 col-lg-3">
+            <label class="form-label" for="ing2">Ingredient 2<span class="req">*</span></label>
+            <select class="form-select" id="ing2" name="ingredient_2" required>
+              <option value="">Ingredient 2...</option>
+              {% for i in ingredients %}<option value="{{ i.ingredient_id }}">{{ i.name }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="col-md-4 col-lg-2">
+            <label class="form-label" for="sev">Severity<span class="req">*</span></label>
+            <select class="form-select" id="sev" name="severity" required>
+              <option value="minor">Minor</option>
+              <option value="moderate" selected>Moderate</option>
+              <option value="major">Major</option>
+            </select>
+          </div>
+          <div class="col-md-8 col-lg-4">
+            <label class="form-label" for="desc">Description</label>
+            <input class="form-control" id="desc" name="description" placeholder="What can happen?" maxlength="255">
+          </div>
+          <div class="col-12 form-actions pt-2"><button class="btn btn-primary"><i class="bi bi-plus-lg"></i> Add interaction</button></div>
+        </form>
+      </div>
+      {% if interactions %}
+      <div class="table-scroll">
+        <table class="table table-hover">
+          <thead><tr><th>Ingredient</th><th>Ingredient</th><th>Severity</th><th>Description</th><th></th></tr></thead>
+          <tbody>
+          {% for x in interactions %}
+            <tr>
+              <td>{{ x.name_a }}</td><td>{{ x.name_b }}</td>
+              <td>{{ ui.severity_badge(x.severity) }}</td>
+              <td class="small">{{ x.description or '' }}</td>
+              <td class="row-actions">
+                <form method="post" action="{{ url_for('ingredients.remove_interaction', a_id=x.ingredient_a_id, b_id=x.ingredient_b_id) }}"
+                      onsubmit="return confirm('Remove this interaction?');">
+                  <button class="btn btn-sm btn-outline-danger">Remove</button>
+                </form>
+              </td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+        {{ ui.empty_state('No interactions recorded.', 'diagram-3') }}
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

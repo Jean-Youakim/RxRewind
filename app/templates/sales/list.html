@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% import "_ui.html" as ui %}
+{% block title %}Sales{% endblock %}
+{% block content %}
+{% call ui.page_header('Sales' ~ (': ' ~ patient.full_name if patient else ''), 'Completed sales, newest first. Open one to see its receipt.') %}
+  <a class="btn btn-primary btn-lg" href="{{ url_for('sales.new') }}"><i class="bi bi-cart-plus"></i> New sale</a>
+{% endcall %}
+
+<form class="card card-body mb-4 filter-bar" method="get">
+  <div class="row g-3 align-items-end">
+    <input type="hidden" name="patient_id" value="{{ f.patient_id }}">
+    <div class="col-sm-4 col-md-3"><label class="form-label" for="dateFrom">From</label><input class="form-control" id="dateFrom" type="date" name="date_from" value="{{ f.date_from }}"></div>
+    <div class="col-sm-4 col-md-3"><label class="form-label" for="dateTo">To</label><input class="form-control" id="dateTo" type="date" name="date_to" value="{{ f.date_to }}"></div>
+    <div class="col-sm-4 col-md-6 d-flex gap-2">
+      <button class="btn btn-primary"><i class="bi bi-funnel"></i> Filter</button>
+      <a class="btn btn-outline-secondary" href="{{ url_for('sales.index') }}">Show all</a>
+    </div>
+  </div>
+</form>
+
+<div class="card">
+  {% if sales %}
+  <div class="table-scroll">
+    <table class="table table-hover">
+      <thead><tr><th>Sale #</th><th>Date</th><th>Patient</th><th>Cashier</th><th>Payment</th>
+        <th class="num">Lines</th><th class="num">Total</th><th></th></tr></thead>
+      <tbody>
+      {% for s in sales %}
+        <tr>
+          <td class="num text-start">#{{ s.sale_id }}</td>
+          <td class="text-nowrap">{{ ui.dt(s.sale_datetime) }}</td>
+          <td>{{ s.patient or 'Walk-in' }}</td>
+          <td>{{ s.cashier }}</td>
+          <td class="text-capitalize">{{ s.payment_method }}</td>
+          <td class="num">{{ s.line_count }}</td>
+          <td class="num fw-semibold">{{ s.total|money }}</td>
+          <td class="row-actions"><a class="btn btn-sm btn-outline-primary" href="{{ url_for('sales.detail', sale_id=s.sale_id) }}"><i class="bi bi-receipt"></i> Receipt</a></td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+    {{ ui.empty_state('No sales found for these dates.', 'receipt') }}
+  {% endif %}
+</div>
+{% endblock %}

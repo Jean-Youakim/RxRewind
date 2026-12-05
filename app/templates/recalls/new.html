@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% import "_ui.html" as ui %}
+{% block title %}New recall{% endblock %}
+{% block content %}
+{{ ui.page_header('New recall', 'Find the recalled lots, tick them, then describe the recall. Ticked batches are quarantined at once.', url_for('recalls.index'), 'All recalls') }}
+
+<!-- search for batches (GET, separate from the recall form) -->
+<form class="card card-body mb-4 filter-bar" method="get">
+  <div class="row g-3 align-items-end">
+    <div class="col-md-5">
+      <label class="form-label" for="fMed">Medicine</label>
+      <select class="form-select" id="fMed" name="medicine_id">
+        <option value="">All medicines</option>
+        {% for m in medicines %}<option value="{{ m.medicine_id }}" {% if m.medicine_id == medicine_id %}selected{% endif %}>{{ m.name }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="col-md-4">
+      <label class="form-label" for="fLot">Lot number</label>
+      <input class="form-control mono" id="fLot" name="lot" value="{{ lot }}" placeholder="Exact lot number">
+    </div>
+    <div class="col-md-3"><button class="btn btn-outline-primary w-100"><i class="bi bi-search"></i> Find batches</button></div>
+  </div>
+</form>
+
+<form method="post">
+  <div class="card mb-4">
+    <div class="card-header">1. Tick the recalled batches</div>
+    {% if batches %}
+    <div class="table-scroll short">
+      <table class="table table-hover">
+        <thead><tr><th></th><th>Medicine / lot</th><th>Supplier</th><th>Expires</th>
+          <th class="num">Received</th><th class="num">On hand</th><th class="num">Already sold</th><th></th></tr></thead>
+        <tbody>
+        {% for b in batches %}
+          <tr class="{{ 'row-danger' if b.is_quarantined }}">
+            <td><input class="form-check-input fs-5" type="checkbox" name="batch_id" value="{{ b.batch_id }}" id="b{{ b.batch_id }}"></td>
+            <td><label for="b{{ b.batch_id }}">{{ b.medicine }}<div class="cell-sub mono">Lot {{ b.lot_number }}</div></label></td>
+            <td>{{ b.supplier }}</td>
+            <td class="text-nowrap">{{ b.expiry_date }}</td>
+            <td class="num">{{ b.qty_received }}</td>
+            <td class="num">{{ b.qty_on_hand }}</td>
+            <td class="num">{{ b.units_sold }}</td>
+            <td>{% if b.is_quarantined %}{{ ui.badge('quarantined', 'danger', 'slash-circle') }}{% endif %}</td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+      {{ ui.empty_state('No batches found. Change the medicine or lot number above.', 'search') }}
+    {% endif %}
+  </div>
+
+  <div class="card" style="max-width: 900px">
+    <div class="card-header">2. Recall details</div>
+    <div class="card-body">
+      <div class="row g-3">
+        <div class="col-md-8">
+          <label class="form-label" for="reason">Reason<span class="req">*</span></label>
+          <input class="form-control form-control-lg" id="reason" name="reason" required maxlength="255" placeholder="e.g. Contamination found by the manufacturer">
+        </div>
+        <div class="col-md-4">
+          <label class="form-label" for="severity">Severity</label>
+          <select class="form-select form-select-lg" id="severity" name="severity">
+            <option value="low">Low</option><option value="medium" selected>Medium</option><option value="high">High</option>
+          </select>
+        </div>
+        <div class="col-md-8">
+          <label class="form-label" for="source">Source (who issued it)</label>
+          <input class="form-control" id="source" name="source" maxlength="100" placeholder="e.g. Ministry of Public Health">
+        </div>
+      </div>
+      <div class="form-actions">
+        <button class="btn btn-danger btn-lg px-4"><i class="bi bi-exclamation-octagon"></i> Create recall and quarantine batches</button>
+      </div>
+    </div>
+  </div>
+</form>
+{% endblock %}

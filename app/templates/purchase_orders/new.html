@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+{% import "_ui.html" as ui %}
+{% block title %}New purchase order{% endblock %}
+{% block content %}
+{{ ui.page_header('New purchase order', 'Choose the supplier, then the medicines to order. Fields marked * are required.',
+                  url_for('purchase_orders.index'), 'All purchase orders') }}
+
+<form method="post" style="max-width: 1000px">
+  <div class="card mb-4">
+    <div class="card-header">Order</div>
+    <div class="card-body">
+      <div class="row g-3">
+        <div class="col-md-6 col-lg-4">
+          <label class="form-label" for="supplierId">Supplier<span class="req">*</span></label>
+          <select class="form-select" id="supplierId" name="supplier_id" required>
+            <option value="">Choose supplier...</option>
+            {% for s in suppliers %}<option value="{{ s.supplier_id }}">{{ s.name }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="col-md-6 col-lg-3">
+          <label class="form-label" for="orderDate">Order date<span class="req">*</span></label>
+          <input class="form-control" id="orderDate" type="date" name="order_date" value="{{ today }}" required>
+        </div>
+        <div class="col-md-6 col-lg-3">
+          <label class="form-label" for="expDate">Expected delivery</label>
+          <input class="form-control" id="expDate" type="date" name="expected_date">
+        </div>
+        <div class="col-md-6 col-lg-2">
+          <label class="form-label" for="poStatus">Status</label>
+          <select class="form-select" id="poStatus" name="status">
+            <option value="draft">Draft</option>
+            <option value="sent">Sent</option>
+          </select>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header">Medicines to order <span class="sub">low-stock medicines are listed first</span></div>
+    <table class="table" id="lines">
+      <thead><tr><th style="width:55%">Medicine</th><th>Quantity</th><th>Unit cost ($)</th></tr></thead>
+      <tbody>
+      {% for i in range(5) %}
+        <tr>
+          <td>
+            <select class="form-select" name="medicine_id" aria-label="Medicine">
+              <option value="">-</option>
+              {% for m in medicines %}
+                <option value="{{ m.medicine_id }}">{{ m.name }}{% if m.below_reorder %} (LOW: {{ m.sellable_stock }} left){% endif %}</option>
+              {% endfor %}
+            </select>
+          </td>
+          <td><input class="form-control" type="number" name="qty_ordered" min="1" aria-label="Quantity"></td>
+          <td><input class="form-control" type="number" name="unit_cost" step="0.01" min="0" aria-label="Unit cost"></td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    <div class="card-body pb-0"><div class="form-text">The unit cost is filled in with what we last paid this
+      supplier for the medicine, and low-stock medicines get a suggested quantity. You can change both.</div></div>
+    <div class="card-body d-flex flex-wrap justify-content-between gap-2">
+      <button type="button" class="btn btn-outline-secondary" id="addLine"><i class="bi bi-plus-lg"></i> Another line</button>
+      <button class="btn btn-primary btn-lg px-4"><i class="bi bi-clipboard-check"></i> Create purchase order</button>
+    </div>
+  </div>
+</form>
+{% endblock %}
+{% block scripts %}
+<script>
+// "Another line": copy the first row, empty it, and add it at the bottom.
+document.getElementById('addLine').addEventListener('click', function () {
+  const body = document.querySelector('#lines tbody');
+  const row = body.rows[0].cloneNode(true);
+  row.querySelectorAll('input').forEach(function (i) { i.value = ''; });
+  row.querySelector('select').selectedIndex = 0;
+  body.appendChild(row);
+});
+
+// Auto-fill the cost (and a quantity for low-stock medicines) from app/stock_defaults.py.
+const defaults = {{ defaults|tojson }};
+const supplierSel = document.getElementById('supplierId');
+function costFor(medicineId) {
+  const d = defaults[medicineId];
+  if (!d) return '';
+  return d.cost_by_supplier[supplierSel.value] || d.cost;
+}
+document.getElementById('lines').addEventListener('change', function (e) {
+  if (e.target.name !== 'medicine_id') return;
+  const row = e.target.closest('tr');
+  const d = defaults[e.target.value];
+  row.querySelector('[name=unit_cost]').value = costFor(e.target.value);
+  const qty = row.querySelector('[name=qty_ordered]');
+  if (d && d.suggested_qty && !qty.value) qty.value = d.suggested_qty;
+});
+supplierSel.addEventListener('change', function () {
+  document.querySelectorAll('#lines tbody tr').forEach(function (row) {
+    const med = row.querySelector('[name=medicine_id]').value;
+    if (med) row.querySelector('[name=unit_cost]').value = costFor(med);
+  });
+});
+</script>
+{% endblock %}

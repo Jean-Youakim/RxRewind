@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% import "_ui.html" as ui %}
+{% block title %}Employees{% endblock %}
+{% block content %}
+{{ ui.page_header('Employees', 'Staff accounts. Inactive employees cannot log in.') }}
+
+<div class="row g-4">
+  <div class="col-xl-7">
+    <div class="card">
+      <div class="card-header">All employees <span class="sub">{{ employees|length }}</span></div>
+      <table class="table table-hover">
+        <thead><tr><th>Name</th><th>Username</th><th>Role</th><th>Hired</th><th>Status</th><th></th></tr></thead>
+        <tbody>
+        {% for e in employees %}
+          <tr class="{{ '' if e.is_active else 'row-muted' }}">
+            <td class="fw-semibold">{{ e.full_name }}</td>
+            <td class="mono small">{{ e.username }}</td>
+            <td class="text-capitalize">{{ e.role }}</td>
+            <td class="text-nowrap">{{ e.hire_date or '' }}</td>
+            <td>{% if e.is_active %}{{ ui.badge('active', 'ok') }}{% else %}{{ ui.badge('inactive', 'neutral') }}{% endif %}</td>
+            <td class="row-actions"><a class="btn btn-sm btn-outline-primary" href="{{ url_for('employees.edit', employee_id=e.employee_id) }}">Edit</a></td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="col-xl-5">
+    <div class="card">
+      {% if emp %}
+      <div class="card-header">Edit {{ emp.full_name }} <span class="sub">{{ emp.username }}</span></div>
+      <div class="card-body">
+        <form method="post">
+          <div class="mb-3"><label class="form-label" for="eName">Full name<span class="req">*</span></label>
+            <input class="form-control" id="eName" name="full_name" value="{{ emp.full_name }}" required maxlength="100"></div>
+          <div class="mb-3"><label class="form-label" for="eRole">Role</label>
+            <select class="form-select" id="eRole" name="role">
+              <option value="staff" {% if emp.role == 'staff' %}selected{% endif %}>Staff</option>
+              <option value="owner" {% if emp.role == 'owner' %}selected{% endif %}>Owner</option>
+            </select></div>
+          <div class="mb-3"><label class="form-label" for="eHire">Hire date</label>
+            <input class="form-control" id="eHire" type="date" name="hire_date" value="{{ emp.hire_date or '' }}"></div>
+          <div class="form-check form-switch mb-3">
+            <input class="form-check-input" type="checkbox" name="is_active" id="active" {% if emp.is_active %}checked{% endif %}>
+            <label class="form-check-label" for="active">Active (can log in)</label></div>
+          <div class="mb-3"><label class="form-label" for="ePwd">New password</label>
+            <input class="form-control" id="ePwd" type="password" name="password" autocomplete="new-password">
+            <div class="form-text">Leave empty to keep the current password.</div></div>
+          <div class="form-actions">
+            <a class="btn btn-outline-secondary" href="{{ url_for('employees.index') }}">Cancel</a>
+            <button class="btn btn-primary">Save</button>
+          </div>
+        </form>
+      </div>
+      {% else %}
+      <div class="card-header">Add an employee</div>
+      <div class="card-body">
+        <form method="post" action="{{ url_for('employees.new') }}">
+          <div class="mb-3"><label class="form-label" for="nName">Full name<span class="req">*</span></label>
+            <input class="form-control" id="nName" name="full_name" required maxlength="100"></div>
+          <div class="mb-3"><label class="form-label" for="nUser">Username<span class="req">*</span></label>
+            <input class="form-control" id="nUser" name="username" required maxlength="50"></div>
+          <div class="mb-3"><label class="form-label" for="nPwd">Password<span class="req">*</span></label>
+            <input class="form-control" id="nPwd" type="password" name="password" required minlength="6" autocomplete="new-password">
+            <div class="form-text">At least 6 characters.</div></div>
+          <div class="mb-3"><label class="form-label" for="nRole">Role</label>
+            <select class="form-select" id="nRole" name="role"><option value="staff">Staff</option><option value="owner">Owner</option></select></div>
+          <div class="mb-3"><label class="form-label" for="nHire">Hire date</label>
+            <input class="form-control" id="nHire" type="date" name="hire_date"></div>
+          <div class="form-actions">
+            <button class="btn btn-primary"><i class="bi bi-person-plus"></i> Add employee</button>
+          </div>
+        </form>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

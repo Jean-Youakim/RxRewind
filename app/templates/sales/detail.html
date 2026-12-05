@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% import "_ui.html" as ui %}
+{% block title %}Sale #{{ sale.sale_id }}{% endblock %}
+{% block content %}
+{% call ui.page_header('Sale #' ~ sale.sale_id, 'Receipt with the lot of every unit sold.', url_for('sales.index'), 'All sales') %}
+  <button class="btn btn-outline-secondary btn-lg" onclick="window.print()"><i class="bi bi-printer"></i> Print receipt</button>
+  <a class="btn btn-primary btn-lg" href="{{ url_for('sales.new') }}"><i class="bi bi-cart-plus"></i> New sale</a>
+{% endcall %}
+
+<div class="card receipt">
+  <div class="card-body p-4 p-md-5">
+    <div class="receipt-head">
+      <span class="brand-icon mb-2"><i class="bi bi-capsule"></i></span>
+      <h2 class="h4 mb-0">RxRewind Pharmacy</h2>
+      <div class="text-muted">Receipt for sale #{{ sale.sale_id }}</div>
+    </div>
+
+    <div class="receipt-meta">
+      <div><div class="k">Date</div>{{ ui.dt(sale.sale_datetime) }}</div>
+      <div><div class="k">Cashier</div>{{ sale.cashier }}</div>
+      <div><div class="k">Payment</div><span class="text-capitalize">{{ sale.payment_method }}</span></div>
+      <div><div class="k">Patient</div><strong>{{ sale.patient or 'Walk-in customer' }}</strong> <span class="cell-sub">{{ sale.patient_phone or '' }}</span></div>
+    </div>
+
+    <table class="table mt-2">
+      <thead><tr><th>Item</th><th class="num">Qty</th><th class="num">Unit price</th><th class="num">Total</th></tr></thead>
+      <tbody>
+      {% for l in lines %}
+        <tr>
+          <td>
+            <span class="fw-semibold">{{ l.line_no }}. {{ l.medicine }}</span> <span class="cell-sub">{{ l.strength or '' }}</span>
+            {% if l.prescription_id %}
+              <div class="small"><i class="bi bi-file-medical"></i> <a href="/prescriptions?prescription_id={{ l.prescription_id }}">Prescription #{{ l.prescription_id }} line {{ l.rx_line_no }}</a></div>
+            {% endif %}
+            {# the batch(es) this line was taken from, small and gray #}
+            {% for d in draws.get(l.line_no, []) %}
+              <div class="cell-sub">Lot {{ d.lot_number }} (batch #{{ d.batch_id }}), exp. {{ d.expiry_date }}: {{ d.qty_drawn }} unit(s)</div>
+            {% endfor %}
+          </td>
+          <td class="num">{{ l.qty_sold }}</td>
+          <td class="num">{{ l.unit_price|money }}</td>
+          <td class="num">{{ l.line_total|money }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+
+    <div class="receipt-total"><span>Total</span><span>{{ total|money }}</span></div>
+    <div class="small text-muted mt-3 text-center">Prices are the prices in force at the time of sale.</div>
+  </div>
+</div>
+{% endblock %}

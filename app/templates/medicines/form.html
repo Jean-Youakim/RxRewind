@@ -1,0 +1,130 @@
+{% extends "base.html" %}
+{% import "_ui.html" as ui %}
+{% block title %}{{ 'Add medicine' if is_new else med.name }}{% endblock %}
+{% block content %}
+{% call ui.page_header('Add a medicine' if is_new else med.name,
+                       'Fields marked * are required.' if is_new else 'Edit the details and the active ingredients.',
+                       url_for('medicines.index'), 'All medicines') %}
+  {% if not is_new %}
+    <a class="btn btn-outline-secondary" href="/time-travel?medicine_id={{ med.medicine_id }}"><i class="bi bi-clock-history"></i> Price history</a>
+    <a class="btn btn-outline-secondary" href="/batches?medicine_id={{ med.medicine_id }}"><i class="bi bi-box-seam"></i> Batches</a>
+  {% endif %}
+{% endcall %}
+
+<div class="row g-4">
+  <div class="col-xl-6">
+    <form method="post" class="card">
+      <div class="card-header">Medicine details</div>
+      <div class="card-body">
+        <div class="row g-3">
+          <div class="col-md-6">
+            <label class="form-label" for="barcode">Barcode<span class="req">*</span></label>
+            <input class="form-control form-control-lg mono" id="barcode" name="barcode" value="{{ med.barcode or '' }}" required maxlength="20">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label" for="name">Name<span class="req">*</span></label>
+            <input class="form-control form-control-lg" id="name" name="name" value="{{ med.name or '' }}" required maxlength="100">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label" for="brand">Brand / manufacturer</label>
+            <input class="form-control" id="brand" name="brand" value="{{ med.brand or '' }}" maxlength="100">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label" for="category">Category</label>
+            <input class="form-control" id="category" name="category" value="{{ med.category or '' }}" maxlength="50">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label" for="dosageForm">Form (tablet, syrup...)</label>
+            <input class="form-control" id="dosageForm" name="dosage_form" value="{{ med.dosage_form or '' }}" maxlength="30">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label" for="strength">Strength</label>
+            <input class="form-control" id="strength" name="strength" value="{{ med.strength or '' }}" maxlength="30">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label" for="unitPrice">Price per unit ($)<span class="req">*</span></label>
+            <input class="form-control form-control-lg" id="unitPrice" name="unit_price" type="number" step="0.01" min="0"
+                   value="{{ med.unit_price if med.unit_price is not none else '' }}" required
+                   {% if not is_owner %}readonly{% endif %}>
+            {% if not is_owner %}<div class="form-text"><i class="bi bi-lock"></i> Only the owner can change prices.</div>{% endif %}
+          </div>
+          <div class="col-md-6">
+            <label class="form-label" for="reorder">Reorder when stock is below</label>
+            <input class="form-control" id="reorder" name="reorder_level" type="number" min="0" value="{{ med.reorder_level if med.reorder_level is not none else 0 }}">
+          </div>
+          <div class="col-12">
+            <div class="form-check form-switch">
+              <input class="form-check-input" type="checkbox" name="requires_prescription" id="rx"
+                     {% if med.requires_prescription %}checked{% endif %}>
+              <label class="form-check-label" for="rx">Needs a prescription (Rx)</label>
+            </div>
+          </div>
+        </div>
+        {% if is_owner %}
+        <div class="form-actions">
+          <button class="btn btn-primary btn-lg px-4">{{ 'Add medicine' if is_new else 'Save changes' }}</button>
+        </div>
+        {% else %}
+        <div class="form-text mt-3"><i class="bi bi-lock"></i> Only the owner can change a medicine.</div>
+        {% endif %}
+      </div>
+    </form>
+
+    {% if not is_new and is_owner %}
+    <div class="d-flex justify-content-end mt-3">
+      <form method="post" action="{{ url_for('medicines.delete', medicine_id=med.medicine_id) }}"
+            onsubmit="return confirm('Delete this medicine?');">
+        <button class="btn btn-sm btn-outline-danger"><i class="bi bi-trash3"></i> Delete medicine</button>
+      </form>
+    </div>
+    {% endif %}
+  </div>
+
+  {% if not is_new %}
+  <div class="col-xl-6">
+    <div class="card">
+      <div class="card-header">Active ingredients (composition)</div>
+      {% if composition %}
+      <table class="table">
+        <thead><tr><th>Ingredient</th><th class="num">Amount (mg)</th><th></th></tr></thead>
+        <tbody>
+        {% for c in composition %}
+          <tr>
+            <td>{{ c.name }}</td>
+            <td class="num">{{ c.amount_mg if c.amount_mg is not none else '-' }}</td>
+            <td class="row-actions">
+              {% if is_owner %}
+              <form method="post" action="{{ url_for('medicines.remove_ingredient', medicine_id=med.medicine_id, ingredient_id=c.ingredient_id) }}">
+                <button class="btn btn-sm btn-outline-danger">Remove</button>
+              </form>
+              {% endif %}
+            </td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+        {{ ui.empty_state('No ingredients yet. Interaction warnings need them.', 'diagram-3') }}
+      {% endif %}
+      {% if is_owner %}
+      <div class="card-footer">
+        <form method="post" action="{{ url_for('medicines.add_ingredient', medicine_id=med.medicine_id) }}" class="row g-2">
+          <div class="col-md-6">
+            <select class="form-select" name="ingredient_id" required aria-label="Ingredient">
+              <option value="">Choose ingredient...</option>
+              {% for i in ingredients %}<option value="{{ i.ingredient_id }}">{{ i.name }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="col-md-3">
+            <input class="form-control" name="amount_mg" type="number" step="0.01" min="0.01" placeholder="mg" aria-label="Amount in mg">
+          </div>
+          <div class="col-md-3"><button class="btn btn-primary w-100"><i class="bi bi-plus-lg"></i> Add</button></div>
+        </form>
+        <div class="form-text mt-2">Missing an ingredient? <a href="{{ url_for('ingredients.index') }}">Add it on the ingredients page.</a></div>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

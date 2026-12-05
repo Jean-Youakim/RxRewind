@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% import "_ui.html" as ui %}
+{% block title %}Recalls{% endblock %}
+{% block content %}
+{% call ui.page_header('Recalls', 'Batches withdrawn by the manufacturer or the ministry, and the patients who received them.') %}
+  <a class="btn btn-danger btn-lg" href="{{ url_for('recalls.new') }}"><i class="bi bi-exclamation-octagon"></i> New recall</a>
+{% endcall %}
+
+<div class="card">
+  {% if recalls %}
+  <div class="table-scroll">
+    <table class="table table-hover">
+      <thead><tr><th>#</th><th>Date</th><th>Reason</th><th>Source</th><th>Severity</th><th>Status</th>
+        <th class="num">Batches</th><th class="num">Patients to contact</th><th>By</th><th></th></tr></thead>
+      <tbody>
+      {% for r in recalls %}
+        <tr class="{{ 'row-danger' if r.status == 'open' }}">
+          <td>{{ r.recall_id }}</td>
+          <td class="text-nowrap">{{ r.recall_date }}</td>
+          <td>{{ r.reason }}</td>
+          <td>{{ r.source or '' }}</td>
+          <td>{{ ui.severity_badge(r.severity) }}</td>
+          <td>{{ ui.recall_status_badge(r.status) }}</td>
+          <td class="num">{{ r.batch_count }}</td>
+          <td class="num">{{ r.patient_count }}</td>
+          <td>{{ r.created_by }}</td>
+          <td class="row-actions"><a class="btn btn-sm btn-outline-danger" href="{{ url_for('recalls.detail', recall_id=r.recall_id) }}">Trace</a></td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+    {{ ui.empty_state('No recalls so far.', 'shield-check') }}
+  {% endif %}
+</div>
+{% endblock %}

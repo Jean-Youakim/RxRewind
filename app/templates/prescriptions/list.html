@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% import "_ui.html" as ui %}
+{% block title %}Prescriptions{% endblock %}
+{% block content %}
+{% call ui.page_header('Prescriptions', 'One row per prescribed medicine, with how many fills have been used.') %}
+  <a class="btn btn-primary btn-lg" href="{{ url_for('prescriptions.new', patient_id=patient_id or '') }}"><i class="bi bi-file-earmark-plus"></i> Add prescription</a>
+{% endcall %}
+
+<form class="card card-body mb-4 filter-bar" method="get">
+  <div class="row g-3 align-items-end">
+    <div class="col-md-5">
+      <label class="form-label" for="fPatient">Patient</label>
+      <select class="form-select" id="fPatient" name="patient_id">
+        <option value="">All patients</option>
+        {% for p in patients %}<option value="{{ p.patient_id }}" {% if p.patient_id == patient_id %}selected{% endif %}>{{ p.full_name }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="col-md-4">
+      <label class="form-label" for="fStatus">Show</label>
+      <select class="form-select" id="fStatus" name="status">
+        <option value="">All prescriptions</option>
+        <option value="usable" {% if status == 'usable' %}selected{% endif %}>Only usable (active, valid, fills left)</option>
+      </select>
+    </div>
+    <div class="col-md-3"><button class="btn btn-primary w-100"><i class="bi bi-funnel"></i> Show</button></div>
+  </div>
+</form>
+
+<div class="card">
+  {% if rows %}
+  <div class="table-scroll">
+    <table class="table table-hover">
+      <thead><tr><th>Rx # / line</th><th>Patient</th><th>Medicine / doctor</th><th>Valid until</th>
+        <th>Instructions</th><th class="num">Qty / fill</th><th>Fills used</th><th class="num">Left</th><th>Status</th><th></th></tr></thead>
+      <tbody>
+      {% for r in rows %}
+        {% set inactive = r.status == 'cancelled' or r.is_expired %}
+        <tr class="{{ 'row-muted' if inactive }}">
+          <td class="text-nowrap">#{{ r.prescription_id }} <span class="cell-sub">line {{ r.line_no }}</span></td>
+          <td><a href="{{ url_for('prescriptions.index', patient_id=r.patient_id) }}">{{ r.patient }}</a></td>
+          <td>{{ r.medicine }}<div class="cell-sub">{{ r.doctor }}</div></td>
+          <td class="text-nowrap">{{ r.expiry_date }}<div class="cell-sub">issued {{ r.issue_date }}</div></td>
+          <td class="small">{{ r.dosage_instructions or '' }}</td>
+          <td class="num">{{ r.qty_prescribed }}</td>
+          <td>{{ ui.fill_progress(r.fills_used, r.fills_allowed) }}</td>
+          <td class="num fw-semibold">{{ r.fills_left }}</td>
+          <td>
+            {% if r.status == 'cancelled' %}{{ ui.badge('cancelled', 'neutral', 'x-circle') }}
+            {% elif r.is_expired %}{{ ui.badge('expired', 'danger') }}
+            {% elif r.fills_left <= 0 %}{{ ui.badge('used up', 'warn') }}
+            {% else %}{{ ui.badge('usable', 'ok') }}{% endif %}
+          </td>
+          <td class="row-actions">
+            {# the Cancel button is shown once per prescription, on its first line #}
+            {% if r.status == 'active' and (loop.first or loop.previtem.prescription_id != r.prescription_id) %}
+            <form method="post" action="{{ url_for('prescriptions.cancel', prescription_id=r.prescription_id) }}"
+                  onsubmit="return confirm('Cancel prescription #{{ r.prescription_id }} (all its lines)?');">
+              <button class="btn btn-sm btn-outline-danger">Cancel</button>
+            </form>
+            {% endif %}
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+    {{ ui.empty_state('No prescriptions match. Choose another patient or show all.', 'file-medical') }}
+  {% endif %}
+</div>
+{% endblock %}

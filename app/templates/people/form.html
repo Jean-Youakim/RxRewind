@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% import "_ui.html" as ui %}
+{% block title %}{{ cfg.title }}{% endblock %}
+{% block content %}
+{{ ui.page_header('Add a ' + cfg.singular if is_new else 'Edit ' + cfg.singular, 'Fields marked * are required.',
+                  url_for(cfg.endpoint + '.index'), 'All ' ~ cfg.title|lower) }}
+
+<form method="post" class="card" style="max-width: 640px">
+  <div class="card-header">{{ cfg.singular|capitalize }} details</div>
+  <div class="card-body">
+    {% for name, label, required, maxlen in cfg.fields %}
+    <div class="mb-3">
+      <label class="form-label" for="f_{{ name }}">{{ label }}{% if required %}<span class="req">*</span>{% endif %}</label>
+      <input class="form-control form-control-lg" id="f_{{ name }}" name="{{ name }}" value="{{ row[name] or '' }}"
+             maxlength="{{ maxlen }}" {% if required %}required{% endif %} {% if loop.first %}autofocus{% endif %}>
+    </div>
+    {% endfor %}
+    <div class="form-actions">
+      <a class="btn btn-outline-secondary btn-lg" href="{{ url_for(cfg.endpoint + '.index') }}">Cancel</a>
+      <button class="btn btn-primary btn-lg px-4">{{ 'Add' if is_new else 'Save' }}</button>
+    </div>
+  </div>
+</form>
+{% endblock %}

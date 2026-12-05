@@ -1,0 +1,137 @@
+{% extends "base.html" %}
+{% import "_ui.html" as ui %}
+{% block title %}Receive stock{% endblock %}
+{% block content %}
+{{ ui.page_header('Receive stock', 'Add a delivered box to the shelves. Fields marked * are required.', url_for('batches.index'), 'All batches') }}
+
+<form method="post" style="max-width: 900px">
+  <div class="card mb-4">
+    <div class="card-header">1. Is this delivery for a purchase order?</div>
+    <div class="card-body">
+      <label class="form-label" for="poLine">Purchase order line</label>
+      <select class="form-select form-select-lg" name="po_line" id="poLine">
+        <option value="">No purchase order (enter medicine and supplier below)</option>
+        {% for l in po_lines %}
+          {% set key = l.po_id ~ ':' ~ l.line_no %}
+          <option value="{{ key }}" data-cost="{{ l.unit_cost }}" data-medicine="{{ l.medicine_id }}"
+                  data-left="{{ [l.qty_ordered - l.qty_received, 1]|max }}" {% if key == selected %}selected{% endif %}>
+            PO #{{ l.po_id }} line {{ l.line_no }}: {{ l.medicine }} from {{ l.supplier }}
+            ({{ l.qty_received }} of {{ l.qty_ordered }} received)
+          </option>
+        {% endfor %}
+      </select>
+      <div class="form-text">With a purchase order, the medicine and supplier are taken from the order.</div>
+
+      <div class="row g-3 mt-1" id="noPoFields">
+        <div class="col-md-6">
+          <label class="form-label" for="medicineId">Medicine</label>
+          <select class="form-select form-select-lg" id="medicineId" name="medicine_id">
+            <option value="">Choose medicine...</option>
+            {% for m in medicines %}<option value="{{ m.medicine_id }}" {% if form.medicine_id == m.medicine_id|string %}selected{% endif %}>{{ m.name }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="col-md-6">
+          <label class="form-label" for="supplierId">Supplier</label>
+          <select class="form-select form-select-lg" id="supplierId" name="supplier_id">
+            <option value="">Choose supplier...</option>
+            {% for s in suppliers %}<option value="{{ s.supplier_id }}" {% if form.supplier_id == s.supplier_id|string %}selected{% endif %}>{{ s.name }}</option>{% endfor %}
+          </select>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header">2. What is written on the box?</div>
+    <div class="card-body">
+      <div class="row g-3">
+        <div class="col-md-4">
+          <label class="form-label" for="lot">Lot / batch number<span class="req">*</span></label>
+          <input class="form-control form-control-lg mono" id="lot" name="lot_number" value="{{ form.lot_number or '' }}" required maxlength="30">
+        </div>
+        <div class="col-md-4">
+          <label class="form-label" for="exp">Expiry date<span class="req">*</span></label>
+          <input class="form-control form-control-lg" id="exp" type="date" name="expiry_date" value="{{ form.expiry_date or '' }}" required>
+        </div>
+        <div class="col-md-4">
+          <label class="form-label" for="rec">Received on<span class="req">*</span></label>
+          <input class="form-control form-control-lg" id="rec" type="date" name="received_date" value="{{ form.received_date or today }}" required>
+        </div>
+        <div class="col-md-4">
+          <label class="form-label" for="qtyRec">Quantity received<span class="req">*</span></label>
+          <input class="form-control form-control-lg" id="qtyRec" type="number" min="1" name="qty_received" value="{{ form.qty_received or '' }}" required>
+        </div>
+        <div class="col-md-4">
+          <label class="form-label" for="unitCost">Unit cost ($)</label>
+          <input class="form-control form-control-lg" type="number" step="0.01" min="0" name="unit_cost" id="unitCost" value="{{ form.unit_cost or '' }}">
+          <div class="form-text">Filled in from the purchase order, or from what we last paid this supplier.</div>
+        </div>
+      </div>
+      <div class="form-text mt-2">The lot number, expiry date, quantity and cost are filled in for you when you
+        choose the order line or the medicine. Check them against the box and change any that differ.</div>
+      <div class="form-actions">
+        <button class="btn btn-primary btn-lg px-4"><i class="bi bi-box-arrow-in-down"></i> Add to stock</button>
+      </div>
+    </div>
+  </div>
+</form>
+{% endblock %}
+{% block scripts %}
+<script>
+// Hide the medicine/supplier pickers when a purchase order line is chosen
+// (the order already says which medicine and supplier).
+const poLine = document.getElementById('poLine');
+function togglePo() {
+  document.getElementById('noPoFields').style.display = poLine.value ? 'none' : '';
+}
+poLine.addEventListener('change', togglePo);
+togglePo();
+
+// Auto-fill: suggestions per medicine worked out by the server (app/stock_defaults.py).
+const defaults = {{ defaults|tojson }};
+const $ = function (id) { return document.getElementById(id); };
+const medicineSel = $('medicineId'), supplierSel = $('supplierId');
+
+function fillExpiry(d) {
+  const rec = $('rec').value;
+  if (!d || !rec) return;
+  const exp = new Date(rec + 'T00:00:00');
+  exp.setDate(exp.getDate() + d.shelf_days);
+  $('exp').value = exp.toISOString().slice(0, 10);
+}
+function fillFor(medicineId, cost, qty) {
+  const d = defaults[medicineId];
+  if (!d) return;
+  $('lot').value = d.lot;
+  fillExpiry(d);
+  $('unitCost').value = cost || '';
+  if (qty) $('qtyRec').value = qty;
+}
+function currentMedicine() {
+  const opt = poLine.selectedOptions[0];
+  return poLine.value ? opt.dataset.medicine : medicineSel.value;
+}
+function costFromSupplier() {
+  const d = defaults[medicineSel.value];
+  if (!d) return '';
+  return d.cost_by_supplier[supplierSel.value] || d.cost;
+}
+
+poLine.addEventListener('change', function () {
+  const opt = poLine.selectedOptions[0];
+  if (poLine.value) fillFor(opt.dataset.medicine, opt.dataset.cost, opt.dataset.left);
+});
+medicineSel.addEventListener('change', function () {
+  const d = defaults[medicineSel.value];
+  if (d && d.supplier_id && !supplierSel.value) supplierSel.value = d.supplier_id;
+  fillFor(medicineSel.value, costFromSupplier());
+});
+supplierSel.addEventListener('change', function () {
+  if (medicineSel.value) $('unitCost').value = costFromSupplier();
+});
+$('rec').addEventListener('change', function () { fillExpiry(defaults[currentMedicine()]); });
+
+// coming from a purchase order's "Receive" link: fill in straight away
+if (poLine.value && !$('lot').value) poLine.dispatchEvent(new Event('change'));
+</script>
+{% endblock %}

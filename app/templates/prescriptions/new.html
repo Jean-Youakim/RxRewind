@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% import "_ui.html" as ui %}
+{% block title %}Add prescription{% endblock %}
+{% block content %}
+{{ ui.page_header('Add a prescription', 'Copy the paper prescription. Fields marked * are required.', url_for('prescriptions.index'), 'All prescriptions') }}
+
+<form method="post" style="max-width: 1000px">
+  <div class="card mb-4">
+    <div class="card-header">Patient and doctor</div>
+    <div class="card-body">
+      <div class="row g-3">
+        <div class="col-md-6">
+          <label class="form-label" for="patientId">Patient<span class="req">*</span></label>
+          <select class="form-select form-select-lg" id="patientId" name="patient_id" required>
+            <option value="">Choose patient...</option>
+            {% for p in patients %}<option value="{{ p.patient_id }}" {% if form.patient_id == p.patient_id|string %}selected{% endif %}>{{ p.full_name }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="col-md-6">
+          <label class="form-label" for="doctorId">Doctor<span class="req">*</span></label>
+          <select class="form-select form-select-lg" id="doctorId" name="doctor_id" required>
+            <option value="">Choose doctor...</option>
+            {% for d in doctors %}<option value="{{ d.doctor_id }}" {% if form.doctor_id == d.doctor_id|string %}selected{% endif %}>{{ d.full_name }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="col-md-3">
+          <label class="form-label" for="issueDate">Issue date<span class="req">*</span></label>
+          <input class="form-control" id="issueDate" type="date" name="issue_date" value="{{ form.issue_date or today }}" required>
+        </div>
+        <div class="col-md-3">
+          <label class="form-label" for="expiryDate">Valid until<span class="req">*</span></label>
+          <input class="form-control" id="expiryDate" type="date" name="expiry_date" value="{{ form.expiry_date or default_expiry }}" required>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <span>Prescribed medicines</span>
+      <span class="sub">One row per medicine. Leave unused rows empty. Refills 0 = one fill only.</span>
+    </div>
+    <table class="table">
+      <thead><tr><th style="width:40%">Medicine</th><th>Qty per fill</th><th>Refills</th><th>Dosage instructions</th></tr></thead>
+      <tbody>
+      {% for i in range(line_rows) %}
+        <tr>
+          <td>
+            <select class="form-select" name="medicine_id" {% if i == 0 %}required{% endif %} aria-label="Medicine">
+              <option value="">{% if i == 0 %}Choose medicine...{% else %}(none){% endif %}</option>
+              {% for m in medicines %}<option value="{{ m.medicine_id }}" {% if i == 0 and form.medicine_id == m.medicine_id|string %}selected{% endif %}>{{ m.name }} {{ m.strength or '' }}{% if m.requires_prescription %} (Rx){% endif %}</option>{% endfor %}
+            </select>
+          </td>
+          <td><input class="form-control" type="number" min="1" name="qty_prescribed" aria-label="Quantity per fill"></td>
+          <td><input class="form-control" type="number" min="0" name="refills_allowed" value="0" aria-label="Refills"></td>
+          <td><input class="form-control" name="dosage_instructions" maxlength="255" placeholder="e.g. 1 tablet twice daily" aria-label="Dosage instructions"></td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    <div class="card-body pt-0">
+      <div class="form-actions">
+        <button class="btn btn-primary btn-lg px-4"><i class="bi bi-file-medical"></i> Save prescription</button>
+      </div>
+    </div>
+  </div>
+</form>
+{% endblock %}

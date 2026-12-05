@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% import "_ui.html" as ui %}
+{% block title %}Batches{% endblock %}
+{% block content %}
+{% call ui.page_header('Batches', 'Stock on the shelves, one row per delivered lot. Expired, expiring and quarantined lots are highlighted.') %}
+  <a class="btn btn-primary btn-lg" href="{{ url_for('batches.receive') }}"><i class="bi bi-box-arrow-in-down"></i> Receive stock</a>
+{% endcall %}
+
+<form class="card card-body mb-4 filter-bar" method="get">
+  <div class="row g-3 align-items-end">
+    <div class="col-md-6 col-xl-3">
+      <label class="form-label" for="fMed">Medicine</label>
+      <select class="form-select" id="fMed" name="medicine_id">
+        <option value="">All medicines</option>
+        {% for m in medicines %}<option value="{{ m.medicine_id }}" {% if f.medicine_id == m.medicine_id %}selected{% endif %}>{{ m.name }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="col-md-6 col-xl-2">
+      <label class="form-label" for="fExp">Expiring before</label>
+      <input class="form-control" id="fExp" type="date" name="expiring_before" value="{{ f.expiring_before }}">
+    </div>
+    <div class="col-md-6 col-xl-2">
+      <label class="form-label" for="fQ">Quarantined</label>
+      <select class="form-select" id="fQ" name="quarantined">
+        <option value="">Any</option>
+        <option value="yes" {% if f.quarantined == 'yes' %}selected{% endif %}>Only quarantined</option>
+        <option value="no" {% if f.quarantined == 'no' %}selected{% endif %}>Not quarantined</option>
+      </select>
+    </div>
+    <div class="col-md-6 col-xl-2">
+      <div class="form-check mb-2">
+        <input class="form-check-input" type="checkbox" name="in_stock" value="1" id="instock" {% if f.in_stock %}checked{% endif %}>
+        <label class="form-check-label" for="instock">Only batches with stock</label>
+      </div>
+    </div>
+    <div class="col-xl-3 d-flex gap-2 justify-content-xl-end">
+      <button class="btn btn-primary"><i class="bi bi-funnel"></i> Filter</button>
+      <a class="btn btn-outline-secondary" href="{{ url_for('batches.index') }}">Reset</a>
+    </div>
+  </div>
+</form>
+
+<div class="card">
+  {% if batches %}
+  <div class="table-scroll">
+    <table class="table table-hover">
+      <thead><tr><th>#</th><th>Medicine / lot</th><th>Supplier / received</th><th>Expires</th>
+        <th class="num">Received qty</th><th class="num">On hand</th><th class="num">Unit cost</th><th>PO</th><th>State</th></tr></thead>
+      <tbody>
+      {% for b in batches %}
+        <tr class="{{ 'row-danger' if b.is_quarantined or b.is_expired else ('row-warn' if b.expiring_soon) }}">
+          <td>{{ b.batch_id }}</td>
+          <td>{{ b.medicine }}<div class="cell-sub mono">Lot {{ b.lot_number }}</div></td>
+          <td>{{ b.supplier }}<div class="cell-sub text-nowrap">{{ b.received_date }}</div></td>
+          <td class="text-nowrap">{{ b.expiry_date }}</td>
+          <td class="num">{{ b.qty_received }}</td>
+          <td class="num fw-semibold">{{ b.qty_on_hand }}</td>
+          <td class="num">{{ b.unit_cost|money }}</td>
+          <td>{% if b.po_id %}<a href="{{ url_for('purchase_orders.detail', po_id=b.po_id) }}">#{{ b.po_id }}/{{ b.po_line_no }}</a>{% else %}-{% endif %}</td>
+          <td>
+            <div class="d-flex flex-wrap gap-1">
+              {% if b.is_quarantined %}{{ ui.badge('quarantined', 'danger', 'slash-circle') }}{% endif %}
+              {% if b.is_expired %}{{ ui.badge('expired', 'danger') }}
+              {% elif b.expiring_soon %}{{ ui.badge('expires soon', 'warn') }}{% endif %}
+              {% if not b.is_quarantined and not b.is_expired %}{{ ui.badge('sellable', 'ok') }}{% endif %}
+            </div>
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+    {{ ui.empty_state('No batches match these filters. Try Reset.', 'box-seam') }}
+  {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,203 @@
+{% extends "base.html" %}
+{% import "_ui.html" as ui %}
+{% block title %}New sale{% endblock %}
+{% block content %}
+{{ ui.page_header('New sale', 'Scan or search medicines, check the warnings, then complete the sale.') }}
+
+<div class="row g-4">
+  <!-- LEFT: find items, warnings, cart -->
+  <div class="col-lg-7">
+
+    <!-- barcode / name search -->
+    <div class="card mb-4">
+      <div class="card-body">
+        <form method="post" action="{{ url_for('sales.cart_add') }}" class="row g-2 align-items-end">
+          <div class="col-sm-7">
+            <label class="form-label" for="term"><i class="bi bi-upc-scan"></i> Scan barcode or type a medicine name</label>
+            <input class="form-control scan-input" id="term" name="term" autofocus autocomplete="off" placeholder="e.g. 5281001000011 or Panadol">
+          </div>
+          <div class="col-4 col-sm-2">
+            <label class="form-label" for="qty">Qty</label>
+            <input class="form-control scan-input" id="qty" type="number" name="qty" value="1" min="1">
+          </div>
+          <div class="col-8 col-sm-3">
+            <button class="btn btn-primary scan-input w-100"><i class="bi bi-plus-lg"></i> Add</button>
+          </div>
+        </form>
+
+        {% if q %}
+        <div class="mt-4">
+          <div class="form-section-title mb-2">Results for "{{ q }}": pick one</div>
+          {% if matches %}
+          <div class="border rounded">
+            <table class="table table-hover">
+              <tbody>
+              {% for m in matches %}
+              <tr>
+                <td>
+                  <span class="fw-semibold">{{ m.name }}</span> {{ ui.rx_badge(m.requires_prescription, show_otc=False) }}
+                  <div class="cell-sub">{{ m.brand or '' }} {{ m.strength or '' }}</div>
+                </td>
+                <td class="num">{{ m.unit_price|money }}</td>
+                <td class="num">{{ m.sellable_stock }} in stock</td>
+                <td class="row-actions">
+                  <form method="post" action="{{ url_for('sales.cart_add') }}">
+                    <input type="hidden" name="medicine_id" value="{{ m.medicine_id }}">
+                    <input type="hidden" name="qty" value="{{ qty }}">
+                    <button class="btn btn-sm btn-primary"><i class="bi bi-plus-lg"></i> Add {{ qty }}</button>
+                  </form>
+                </td>
+              </tr>
+              {% endfor %}
+              </tbody>
+            </table>
+          </div>
+          {% else %}
+            {{ ui.empty_state('Nothing found. Check the spelling or scan the barcode.', 'search') }}
+          {% endif %}
+        </div>
+        {% endif %}
+      </div>
+    </div>
+
+    <!-- interaction and duplicate-ingredient warnings, shown above the cart -->
+    {% if interactions or duplicates %}
+    <div class="mb-4">
+      <div class="form-section-title mb-2"><i class="bi bi-exclamation-triangle text-danger"></i> Check before selling: possible problems</div>
+      {% for x in interactions %}
+        {% set tone = {'major': 'danger', 'moderate': 'warn', 'minor': 'neutral'}[x.severity] %}
+        <div class="alert alert-{{ {'major':'danger','moderate':'warning','minor':'secondary'}[x.severity] }} warning-item mb-2">
+          {{ ui.badge(x.severity|upper ~ ' interaction', tone) }}
+          <div>
+            <strong>{{ x.medicine_1 }} + {{ x.medicine_2 }}</strong>
+            <span class="small">({{ x.ingredient_1 }} / {{ x.ingredient_2 }})</span>
+            {% if x.description %}<div class="small">{{ x.description }}</div>{% endif %}
+          </div>
+        </div>
+      {% endfor %}
+      {% for d in duplicates %}
+        <div class="alert alert-info warning-item mb-2">
+          {{ ui.badge('duplicate', 'warn', 'files') }}
+          <div><strong>Same ingredient twice:</strong> {{ d.medicine_1 }} and {{ d.medicine_2 }} both contain
+            <strong>{{ d.ingredient }}</strong>. Risk of a double dose.</div>
+        </div>
+      {% endfor %}
+      <div class="small text-muted">These are warnings only. The pharmacist decides whether to continue.</div>
+    </div>
+    {% endif %}
+
+    <!-- cart -->
+    <div class="card">
+      <div class="card-header">
+        <span><i class="bi bi-cart3"></i> Cart {% if lines %}<span class="sub">{{ lines|length }} item(s)</span>{% endif %}</span>
+        {% if lines %}
+        <form method="post" action="{{ url_for('sales.cart_clear') }}"
+              onsubmit="return confirm('Empty the whole cart?');">  {# ask first: this removes every line #}
+          <button class="btn btn-sm btn-outline-secondary"><i class="bi bi-trash3"></i> Empty cart</button>
+        </form>
+        {% endif %}
+      </div>
+      {% if lines %}
+      <table class="table">
+        <thead><tr><th>Medicine</th><th class="num">Price</th><th>Qty</th><th class="num">Total</th><th></th></tr></thead>
+        <tbody>
+        {% for l in lines %}
+          <tr class="{{ 'row-danger' if l.qty > l.sellable_stock }}">
+            <td>
+              <span class="fw-semibold">{{ l.name }}</span> <span class="cell-sub">{{ l.strength or '' }}</span>
+              {{ ui.rx_badge(l.requires_prescription, show_otc=False) }}
+              {% if l.qty > l.sellable_stock %}
+                <div class="small text-danger"><i class="bi bi-exclamation-circle"></i> Only {{ l.sellable_stock }} sellable in stock</div>
+              {% endif %}
+            </td>
+            <td class="num">{{ l.unit_price|money }}</td>
+            <td>
+              <form method="post" action="{{ url_for('sales.cart_update') }}" class="d-flex gap-1">
+                <input type="hidden" name="medicine_id" value="{{ l.medicine_id }}">
+                <input class="form-control form-control-sm qty-input" type="number" name="qty" value="{{ l.qty }}" min="0" aria-label="Quantity">
+                <button class="btn btn-sm btn-outline-primary">Set</button>
+              </form>
+            </td>
+            <td class="num fw-semibold">{{ l.line_total|money }}</td>
+            <td class="row-actions">
+              <form method="post" action="{{ url_for('sales.cart_update') }}">
+                <input type="hidden" name="medicine_id" value="{{ l.medicine_id }}">
+                <input type="hidden" name="qty" value="0">
+                <button class="btn btn-sm btn-outline-danger" title="Remove"><i class="bi bi-x-lg"></i><span class="visually-hidden">Remove</span></button>
+              </form>
+            </td>
+          </tr>
+        {% endfor %}
+        </tbody>
+        <tfoot><tr><th colspan="3" class="text-end">Total</th><th class="num fs-5">{{ total|money }}</th><th></th></tr></tfoot>
+      </table>
+      {% else %}
+        {{ ui.empty_state('The cart is empty. Scan a barcode to start.', 'upc-scan') }}
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- RIGHT: sticky checkout panel -->
+  <div class="col-lg-5">
+    <div class="card checkout-panel">
+      <div class="card-header"><span><i class="bi bi-bag-check"></i> Checkout</span></div>
+      <div class="card-body">
+
+        <!-- patient: changing it saves immediately (separate form, same as before) -->
+        <form method="post" action="{{ url_for('sales.cart_patient') }}" id="patientForm" class="mb-3">
+          <label class="form-label" for="patientSelect">Patient
+            {% if needs_patient %}<span class="text-danger">(required: the cart has a prescription medicine)</span>
+            {% else %}<span class="text-muted">(optional)</span>{% endif %}</label>
+          <select class="form-select form-select-lg" id="patientSelect" name="patient_id" onchange="this.form.submit()">
+            <option value="">Walk-in customer (no patient)</option>
+            {% for p in patients %}
+              <option value="{{ p.patient_id }}" {% if p.patient_id == patient_id %}selected{% endif %}>{{ p.full_name }} {{ p.phone or '' }}</option>
+            {% endfor %}
+          </select>
+          <a class="small d-inline-block mt-1" href="/patients/new"><i class="bi bi-person-plus"></i> New patient</a>
+        </form>
+
+        <form method="post" action="{{ url_for('sales.checkout') }}">
+          <!-- one prescription picker per Rx medicine in the cart -->
+          {% for l in lines if l.requires_prescription %}
+            <div class="mb-3">
+              <label class="form-label"><i class="bi bi-file-medical"></i> Prescription for {{ l.name }}</label>
+              {% if prescriptions.get(l.medicine_id) %}
+                <select class="form-select" name="rx_{{ l.medicine_id }}" required>
+                  {% for p in prescriptions[l.medicine_id] %}
+                    <option value="{{ p.prescription_id }}:{{ p.line_no }}">#{{ p.prescription_id }} line {{ p.line_no }} by {{ p.doctor }}, max {{ p.qty_prescribed }} per fill, {{ p.fills_left }} fill(s) left, valid to {{ p.expiry_date }}</option>
+                  {% endfor %}
+                </select>
+              {% elif patient_id %}
+                <div class="alert alert-warning small mb-0"><i class="bi bi-exclamation-triangle"></i> No valid prescription on file for this patient.
+                  <a href="/prescriptions/new?patient_id={{ patient_id }}&medicine_id={{ l.medicine_id }}">Add prescription</a></div>
+              {% else %}
+                <div class="alert alert-warning small mb-0"><i class="bi bi-person-exclamation"></i> Choose the patient first.</div>
+              {% endif %}
+            </div>
+          {% endfor %}
+
+          <label class="form-label">Payment method</label>
+          <div class="btn-group w-100 mb-3 pay-options" role="group">
+            <input type="radio" class="btn-check" name="payment_method" id="payCash" value="cash" checked>
+            <label class="btn btn-outline-primary" for="payCash"><i class="bi bi-cash"></i> Cash</label>
+            <input type="radio" class="btn-check" name="payment_method" id="payCard" value="card">
+            <label class="btn btn-outline-primary" for="payCard"><i class="bi bi-credit-card"></i> Card</label>
+            <input type="radio" class="btn-check" name="payment_method" id="payIns" value="insurance">
+            <label class="btn btn-outline-primary" for="payIns"><i class="bi bi-shield-plus"></i> Insurance</label>
+          </div>
+
+          <div class="checkout-total">
+            <span class="text-muted">Total</span>
+            <span class="amount">{{ total|money if lines else '$0.00' }}</span>
+          </div>
+
+          <button class="btn btn-primary btn-lg w-100 py-3" {% if not lines or needs_patient %}disabled{% endif %}>
+            <i class="bi bi-check2-circle"></i> Complete sale
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

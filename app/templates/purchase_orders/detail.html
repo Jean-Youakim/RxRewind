@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% import "_ui.html" as ui %}
+{% block title %}PO #{{ po.po_id }}{% endblock %}
+{% block content %}
+<a class="back-link" href="{{ url_for('purchase_orders.index') }}"><i class="bi bi-arrow-left"></i> All purchase orders</a>
+<div class="page-header">
+  <div>
+    <h1 class="d-flex flex-wrap align-items-center gap-2">Purchase order #{{ po.po_id }} {{ ui.po_status_badge(po.status) }}</h1>
+    <p class="description">Order lines and what has been received so far.</p>
+  </div>
+</div>
+
+<div class="row g-4">
+  <div class="col-xl-8">
+    <div class="card mb-4">
+      <div class="card-body">
+        <div class="row g-3">
+          <div class="col-sm-6 col-md-4"><div class="cell-sub">Supplier</div><div class="fw-semibold">{{ po.supplier }}</div></div>
+          <div class="col-sm-6 col-md-3"><div class="cell-sub">Ordered</div><div class="fw-semibold">{{ po.order_date }}</div></div>
+          <div class="col-sm-6 col-md-3"><div class="cell-sub">Expected</div><div class="fw-semibold">{{ po.expected_date or '-' }}</div></div>
+          <div class="col-sm-6 col-md-2"><div class="cell-sub">By</div><div class="fw-semibold">{{ po.created_by }}</div></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">Lines</div>
+      <table class="table table-hover">
+        <thead><tr><th>Line</th><th>Medicine</th><th class="num">Ordered</th><th class="num">Unit cost</th>
+          <th class="num">Line cost</th><th class="num">Received</th><th>Lots</th><th></th></tr></thead>
+        <tbody>
+        {% for l in lines %}
+          <tr>
+            <td>{{ l.line_no }}</td>
+            <td>{{ l.medicine }}</td>
+            <td class="num">{{ l.qty_ordered }}</td>
+            <td class="num">{{ l.unit_cost|money }}</td>
+            <td class="num">{{ l.line_cost|money }}</td>
+            <td class="num">{{ l.qty_received }}</td>
+            <td class="small mono">{{ l.lots or '-' }}</td>
+            <td class="row-actions">
+              {% if po.status != 'cancelled' %}
+              <a class="btn btn-sm btn-outline-primary" href="{{ url_for('batches.receive', po_line=po.po_id ~ ':' ~ l.line_no) }}"><i class="bi bi-box-arrow-in-down"></i> Receive</a>
+              {% endif %}
+            </td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="col-xl-4">
+    <div class="card">
+      <div class="card-header">Change status</div>
+      <div class="card-body">
+        {% if po.status in ('draft', 'sent') %}
+        <form method="post" action="{{ url_for('purchase_orders.change_status', po_id=po.po_id) }}" class="d-flex gap-2">
+          <select class="form-select" name="status" aria-label="Status">
+            {% for s in ('draft', 'sent', 'cancelled') %}<option value="{{ s }}" {% if s == po.status %}selected{% endif %}>{{ s|capitalize }}</option>{% endfor %}
+          </select>
+          <button class="btn btn-primary">Save</button>
+        </form>
+        <div class="form-text mt-2">The order switches to "received" automatically when every line has been received in full.
+          An order with stock already received cannot be cancelled.</div>
+        {% else %}
+        <p class="mb-0">This order is {{ po.status }}, so its status is final.</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

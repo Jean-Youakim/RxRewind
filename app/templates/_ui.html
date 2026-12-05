@@ -1,0 +1,102 @@
+{#- ===================================================================
+    _ui.html: small reusable pieces of HTML (Jinja macros).
+    Use in a page with:  {% import "_ui.html" as ui %}
+    Then for example:    {{ ui.badge('expired', 'danger') }}
+    =================================================================== -#}
+
+
+{#- Page header: title, one-line description, optional back link.
+    Buttons on the right go inside a call block:
+      {% call ui.page_header('Sales', 'All completed sales') %} <a ...>New sale</a> {% endcall %} -#}
+{% macro page_header(title, description=None, back_url=None, back_label=None) %}
+  {% if back_url %}
+    <a class="back-link d-print-none" href="{{ back_url }}"><i class="bi bi-arrow-left"></i> {{ back_label }}</a>
+  {% endif %}
+  <div class="page-header">
+    <div>
+      <h1>{{ title }}</h1>
+      {% if description %}<p class="description">{{ description }}</p>{% endif %}
+    </div>
+    {% if caller is defined %}<div class="actions d-print-none">{{ caller() }}</div>{% endif %}
+  </div>
+{% endmacro %}
+
+
+{#- Coloured pill with a word and an icon. tone = ok | warn | danger | neutral | accent -#}
+{% macro badge(text, tone='neutral', icon=None) %}
+  {%- set icons = {'ok': 'check-circle-fill', 'warn': 'exclamation-triangle-fill',
+                   'danger': 'x-octagon-fill', 'neutral': 'dash-circle', 'accent': 'circle-fill'} -%}
+  <span class="status-badge tone-{{ tone }}"><i class="bi bi-{{ icon or icons[tone] }}"></i>{{ text }}</span>
+{%- endmacro %}
+
+
+{#- Severity of an interaction (major/moderate/minor) or a recall (high/medium/low) -#}
+{% macro severity_badge(severity) %}
+  {%- set tone = {'major': 'danger', 'high': 'danger', 'moderate': 'warn', 'medium': 'warn',
+                  'minor': 'neutral', 'low': 'neutral'}[severity] -%}
+  {{ badge(severity, tone) }}
+{%- endmacro %}
+
+
+{#- Rx (needs a prescription) or OTC (over the counter) -#}
+{% macro rx_badge(requires_prescription, show_otc=True) %}
+  {%- if requires_prescription -%}
+    <span class="status-badge tone-accent"><i class="bi bi-file-medical"></i>Rx</span>
+  {%- elif show_otc -%}
+    <span class="status-badge tone-neutral">OTC</span>
+  {%- endif -%}
+{%- endmacro %}
+
+
+{#- Purchase order status: draft, sent, received, cancelled -#}
+{% macro po_status_badge(status) %}
+  {%- set tones = {'draft': ('neutral', 'pencil'), 'sent': ('accent', 'send'),
+                   'received': ('ok', 'check-circle-fill'), 'cancelled': ('neutral', 'x-circle')} -%}
+  {{ badge(status, tones[status][0], tones[status][1]) }}
+{%- endmacro %}
+
+
+{#- Recall status: open or resolved -#}
+{% macro recall_status_badge(status) %}
+  {%- if status == 'open' %}{{ badge(status, 'danger', 'exclamation-circle-fill') }}{% else %}{{ badge(status, 'ok') }}{% endif -%}
+{%- endmacro %}
+
+
+{#- Dashboard number card. tone colours only the icon square. -#}
+{% macro stat_card(label, value, note, icon, tone='neutral') %}
+  <div class="card stat-card">
+    <span class="stat-icon tone-{{ tone }}"><i class="bi bi-{{ icon }}"></i></span>
+    <div>
+      <div class="stat-label">{{ label }}</div>
+      <div class="stat-value">{{ value }}</div>
+      <div class="stat-note">{{ note }}</div>
+    </div>
+  </div>
+{% endmacro %}
+
+
+{#- Friendly message shown instead of an empty table -#}
+{% macro empty_state(message, icon='inbox') %}
+  <div class="empty-state"><i class="bi bi-{{ icon }}"></i>{{ message }}</div>
+{% endmacro %}
+
+
+{#- Prescription fills as "2 of 6" with a thin progress bar -#}
+{% macro fill_progress(used, allowed) %}
+  {%- set pct = (used / allowed * 100) if allowed else 0 -%}
+  <div class="text-nowrap">{{ used }} of {{ allowed }}</div>
+  <div class="fill-progress" title="{{ used }} of {{ allowed }} fills used"><div style="width: {{ [pct, 100]|min }}%"></div></div>
+{%- endmacro %}
+
+
+{#- Date-time without seconds: 2026-11-14 09:30 (all dates are shown as YYYY-MM-DD) -#}
+{% macro dt(value) %}{{ (value|string)[:16] if value else '-' }}{% endmacro %}
+
+
+{#- One sidebar menu link. It is "active" on its own page and on its sub-pages,
+    except /sales/new and /batches/receive, which have their own menu entries. -#}
+{% macro nav_item(href, icon, label, current) %}
+  {%- set active = current == href or (current.startswith(href ~ '/')
+                   and current not in ('/sales/new', '/batches/receive')) -%}
+  <a class="nav-item-link {{ 'active' if active }}" href="{{ href }}"><i class="bi bi-{{ icon }}"></i>{{ label }}</a>
+{%- endmacro %}

@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% import "_ui.html" as ui %}
+{% block title %}Medicines{% endblock %}
+{% block content %}
+{% call ui.page_header('Medicines', 'The catalogue: prices, prescription status and sellable stock.') %}
+  {% if is_owner %}<a class="btn btn-primary btn-lg" href="{{ url_for('medicines.new') }}"><i class="bi bi-plus-lg"></i> Add medicine</a>{% endif %}
+{% endcall %}
+
+<form class="card card-body mb-4" method="get">
+  <div class="row g-2">
+    <div class="col-md-8 col-lg-6">
+      <input class="form-control form-control-lg" name="q" value="{{ q }}" aria-label="Search"
+             placeholder="Search by name, barcode, category or ingredient (e.g. paracetamol)" autofocus>
+    </div>
+    <div class="col-auto"><button class="btn btn-primary btn-lg"><i class="bi bi-search"></i> Search</button></div>
+    {% if q %}<div class="col-auto"><a class="btn btn-outline-secondary btn-lg" href="{{ url_for('medicines.index') }}">Clear</a></div>{% endif %}
+  </div>
+</form>
+
+<div class="card">
+  {% if medicines %}
+  <div class="table-scroll">
+    <table class="table table-hover">
+      <thead>
+        <tr><th>Name</th><th>Barcode</th><th>Strength</th><th>Category</th><th>Ingredients</th>
+            <th class="num">Price</th><th>Rx?</th><th class="num">Sellable stock</th><th></th></tr>
+      </thead>
+      <tbody>
+      {% for m in medicines %}
+        <tr>
+          <td class="fw-semibold">{{ m.name }} <div class="cell-sub fw-normal">{{ m.brand or '' }}</div></td>
+          <td class="mono small">{{ m.barcode }}</td>
+          <td>{{ m.strength or '' }}</td>
+          <td>{{ m.category or '' }}</td>
+          <td class="small">{{ m.ingredients or '-' }}</td>
+          <td class="num">{{ m.unit_price|money }}</td>
+          <td>{{ ui.rx_badge(m.requires_prescription) }}</td>
+          <td class="num">{{ m.sellable_stock }} {% if m.below_reorder %}{{ ui.badge('low', 'warn') }}{% endif %}</td>
+          <td class="row-actions"><a class="btn btn-sm btn-outline-primary" href="{{ url_for('medicines.edit', medicine_id=m.medicine_id) }}">Open</a></td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+    {{ ui.empty_state('No medicine matches "' ~ q ~ '". Try the ingredient or the barcode.', 'search') }}
+  {% endif %}
+</div>
+{% endblock %}

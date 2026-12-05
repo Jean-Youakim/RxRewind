@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+{% import "_ui.html" as ui %}
+{% block title %}Recall #{{ recall.recall_id }}{% endblock %}
+{% block content %}
+<a class="back-link d-print-none" href="{{ url_for('recalls.index') }}"><i class="bi bi-arrow-left"></i> All recalls</a>
+<div class="page-header">
+  <div>
+    <h1 class="d-flex flex-wrap align-items-center gap-2">Recall #{{ recall.recall_id }}
+      {{ ui.recall_status_badge(recall.status) }} {{ ui.severity_badge(recall.severity) }}</h1>
+    <p class="description fs-6 text-body mb-1">{{ recall.reason }}</p>
+    <p class="description small">{{ recall.recall_date }} &middot; {{ recall.source or 'no source given' }} &middot; registered by {{ recall.created_by }}</p>
+  </div>
+  <div class="actions d-print-none">
+    <button class="btn btn-outline-secondary btn-lg" onclick="window.print()"><i class="bi bi-printer"></i> Print call list</button>
+    {% if recall.status == 'open' %}
+    <form method="post" action="{{ url_for('recalls.resolve', recall_id=recall.recall_id) }}"
+          onsubmit="return confirm('Mark this recall as resolved?');">
+      <button class="btn btn-primary btn-lg"><i class="bi bi-check2-circle"></i> Mark as resolved</button>
+    </form>
+    {% endif %}
+  </div>
+</div>
+
+<div class="card mb-4">
+  <div class="card-header"><span><i class="bi bi-telephone text-danger"></i> Patients to contact ({{ contacts|length }})</span></div>
+  {% if contacts %}
+  <table class="table table-hover">
+    <thead><tr><th>Patient</th><th>Phone</th><th>What they received</th><th class="num">Units</th><th>Last purchase</th></tr></thead>
+    <tbody>
+    {% for p in contacts %}
+      <tr>
+        <td class="fw-semibold">{{ p.patient_name }}</td>
+        <td class="text-nowrap fs-6"><strong>{{ p.patient_phone or 'no phone on file' }}</strong></td>
+        <td class="small">{{ p.received_items }}</td>
+        <td class="num">{{ p.units }}</td>
+        <td class="text-nowrap">{{ ui.dt(p.last_purchase) }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+    {{ ui.empty_state('No identified patient received these batches.', 'person-check') }}
+  {% endif %}
+  {% if anonymous_units %}
+  <div class="card-footer small"><i class="bi bi-info-circle"></i> {{ anonymous_units }} unit(s) were sold to walk-in customers with no patient record: consider a notice at the counter.</div>
+  {% endif %}
+</div>
+
+<div class="row g-4">
+  <div class="col-xl-5">
+    <div class="card h-100">
+      <div class="card-header">Recalled batches</div>
+      <table class="table">
+        <thead><tr><th>Medicine / lot</th><th>Expires</th><th class="num">On shelf</th><th></th></tr></thead>
+        <tbody>
+        {% for b in batches %}
+          <tr class="{{ 'row-danger' if b.is_quarantined }}">
+            <td>{{ b.medicine }}<div class="cell-sub mono">Lot {{ b.lot_number }}</div></td>
+            <td class="text-nowrap">{{ b.expiry_date }}</td>
+            <td class="num">{{ b.qty_on_hand }}</td>
+            <td>{% if b.is_quarantined %}{{ ui.badge('quarantined', 'danger', 'slash-circle') }}{% endif %}</td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      <div class="card-footer small mt-auto">Quarantined stock cannot be sold. Return it to the supplier or destroy it.</div>
+    </div>
+  </div>
+  <div class="col-xl-7">
+    <div class="card h-100">
+      <div class="card-header">Full trace: every sale that drew from these batches</div>
+      {% if trace %}
+      <div class="table-scroll short">
+        <table class="table table-hover">
+          <thead><tr><th>Sale</th><th>Date</th><th>Patient</th><th>Medicine / lot</th><th class="num">Units</th></tr></thead>
+          <tbody>
+          {% for t in trace %}
+            <tr>
+              <td><a href="{{ url_for('sales.detail', sale_id=t.sale_id) }}">#{{ t.sale_id }}</a></td>
+              <td class="text-nowrap">{{ ui.dt(t.sale_datetime) }}</td>
+              <td>{{ t.patient_name or 'Walk-in' }}</td>
+              <td>{{ t.medicine }}<div class="cell-sub mono">Lot {{ t.lot_number }}</div></td>
+              <td class="num">{{ t.qty_drawn }}</td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+        {{ ui.empty_state('These batches were never sold.', 'check2-circle') }}
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

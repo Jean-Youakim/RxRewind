@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% import "_ui.html" as ui %}
+{% block title %}Purchase orders{% endblock %}
+{% block content %}
+{% call ui.page_header('Purchase orders', 'Orders sent to suppliers. Receive deliveries from an order to fill its lines.') %}
+  <a class="btn btn-primary btn-lg" href="{{ url_for('purchase_orders.new') }}"><i class="bi bi-clipboard-plus"></i> New purchase order</a>
+{% endcall %}
+
+<!-- status filter -->
+<div class="segmented mb-3">
+  <a class="btn btn-sm btn-outline-secondary {{ 'active' if not status }}" href="{{ url_for('purchase_orders.index') }}">All</a>
+  {% for s in statuses %}
+    <a class="btn btn-sm btn-outline-secondary {{ 'active' if status == s }}" href="{{ url_for('purchase_orders.index', status=s) }}">{{ s|capitalize }}</a>
+  {% endfor %}
+</div>
+
+<div class="card">
+  {% if orders %}
+  <div class="table-scroll">
+    <table class="table table-hover">
+      <thead><tr><th>PO #</th><th>Supplier</th><th>Ordered</th><th>Expected</th><th>Status</th>
+        <th class="num">Lines</th><th class="num">Total cost</th><th>Created by</th><th></th></tr></thead>
+      <tbody>
+      {% for po in orders %}
+        <tr class="{{ 'row-muted' if po.status == 'cancelled' }}">
+          <td>#{{ po.po_id }}</td>
+          <td>{{ po.supplier }}</td>
+          <td class="text-nowrap">{{ po.order_date }}</td>
+          <td class="text-nowrap">{{ po.expected_date or '-' }}</td>
+          <td>{{ ui.po_status_badge(po.status) }}</td>
+          <td class="num">{{ po.line_count }}</td>
+          <td class="num">{{ po.total_cost|money }}</td>
+          <td>{{ po.created_by }}</td>
+          <td class="row-actions"><a class="btn btn-sm btn-outline-primary" href="{{ url_for('purchase_orders.detail', po_id=po.po_id) }}">Open</a></td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+    {{ ui.empty_state('No purchase orders with this status.', 'clipboard') }}
+  {% endif %}
+</div>
+{% endblock %}

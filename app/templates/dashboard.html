@@ -1,0 +1,106 @@
+{% extends "base.html" %}
+{% import "_ui.html" as ui %}
+{% block title %}Dashboard{% endblock %}
+{% block content %}
+{% call ui.page_header('Good day, ' ~ session.full_name, "Today at a glance: sales, stock to reorder, expiring batches and open recalls.") %}
+  <a class="btn btn-primary btn-lg" href="/sales/new"><i class="bi bi-cart-plus"></i> New sale</a>
+{% endcall %}
+
+<!-- four numbers at the top -->
+<div class="row g-3 mb-4">
+  <div class="col-sm-6 col-xl-3">
+    {# |safe: our own fixed text, so the apostrophe is not turned into &#39; #}
+    {{ ui.stat_card("Today's sales"|safe, today.total|money, today.sales_count ~ ' sale(s)', 'cash-coin', 'accent') }}
+  </div>
+  <div class="col-sm-6 col-xl-3">
+    {{ ui.stat_card('Low stock', low_stock|length, 'medicine(s) below reorder level', 'graph-down-arrow',
+                    'warn' if low_stock else 'ok') }}
+  </div>
+  <div class="col-sm-6 col-xl-3">
+    {{ ui.stat_card('Expiring soon', expiring|length, 'batch(es) within 60 days', 'hourglass-split',
+                    'warn' if expiring else 'ok') }}
+  </div>
+  <div class="col-sm-6 col-xl-3">
+    {{ ui.stat_card('Open recalls', open_recalls|length, 'to handle', 'exclamation-octagon',
+                    'danger' if open_recalls else 'neutral') }}
+  </div>
+</div>
+
+<!-- three lists side by side -->
+<div class="row g-4">
+  <div class="col-lg-6 col-xl-4">
+    <div class="card h-100">
+      <div class="card-header">Low stock: order these</div>
+      {% if low_stock %}
+      <div class="table-scroll short">
+        <table class="table table-sm table-hover">
+          <thead><tr><th>Medicine</th><th class="num">Sellable</th><th class="num">Reorder at</th></tr></thead>
+          <tbody>
+          {% for m in low_stock %}
+            <tr><td>{{ m.name }}</td><td class="num">{{ m.sellable_stock }}</td><td class="num">{{ m.reorder_level }}</td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+        {{ ui.empty_state('All medicines are above their reorder level.', 'check2-circle') }}
+      {% endif %}
+      <div class="card-footer mt-auto">
+        <a href="/purchase-orders/new" class="btn btn-sm btn-outline-primary"><i class="bi bi-clipboard-plus"></i> Create a purchase order</a>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-6 col-xl-4">
+    <div class="card h-100">
+      <div class="card-header">Expiring within 60 days</div>
+      {% if expiring %}
+      <div class="table-scroll short">
+        <table class="table table-sm table-hover">
+          <thead><tr><th>Medicine / lot</th><th>Expires</th><th class="num">Qty</th></tr></thead>
+          <tbody>
+          {% for b in expiring %}
+            <tr class="{{ 'row-danger' if b.is_quarantined else 'row-warn' }}">
+              <td>{{ b.medicine }}
+                <div class="cell-sub">Lot {{ b.lot_number }}</div>
+                {% if b.is_quarantined %}{{ ui.badge('quarantined', 'danger') }}{% endif %}</td>
+              <td class="text-nowrap">{{ b.expiry_date }}<div class="cell-sub">{{ b.days_left }} days left</div></td>
+              <td class="num">{{ b.qty_on_hand }}</td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+        {{ ui.empty_state('Nothing expires in the next 60 days.', 'check2-circle') }}
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="col-lg-12 col-xl-4">
+    <div class="card h-100">
+      <div class="card-header">Open recalls</div>
+      {% if open_recalls %}
+      <div class="table-scroll short">
+        <table class="table table-sm table-hover">
+          <thead><tr><th>Recall</th><th class="num">Patients</th><th></th></tr></thead>
+          <tbody>
+          {% for r in open_recalls %}
+            <tr>
+              <td>{{ r.reason }}
+                <div class="cell-sub">#{{ r.recall_id }} &middot; {{ r.recall_date }}</div>
+                {{ ui.severity_badge(r.severity) }}</td>
+              <td class="num">{{ r.patients_to_contact }}</td>
+              <td class="row-actions"><a class="btn btn-sm btn-outline-danger" href="/recalls/{{ r.recall_id }}">Open trace</a></td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+        {{ ui.empty_state('No open recalls.', 'shield-check') }}
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}
