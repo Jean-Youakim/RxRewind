@@ -1,8 +1,4 @@
-"""Database helpers: one PyMySQL connection per request, raw parameterized SQL only.
-
-Every executed statement is recorded in g.sql_log so pages can show a
-"Show SQL" panel with the exact SQL that ran.
-"""
+"""Database helpers: one PyMySQL connection per request, raw parameterized SQL only."""
 import os
 import re
 from contextlib import contextmanager
@@ -46,13 +42,8 @@ def close_db(exc=None):
         db.close()
 
 
-def log_sql(text):
-    g.setdefault("sql_log", []).append(text)
-
-
 def run(cur, sql, args=None):
-    """Execute one statement on a cursor and record it for the SQL panel."""
-    log_sql(cur.mogrify(sql, args))
+    """Execute one parameterized statement on a cursor."""
     cur.execute(sql, args)
     return cur
 
@@ -84,16 +75,13 @@ class RuleError(Exception):
 def transaction():
     """Multi-step write: START TRANSACTION ... COMMIT, or ROLLBACK on any error."""
     conn = get_db()
-    log_sql("START TRANSACTION")
     conn.begin()
     try:
         with conn.cursor() as cur:
             yield cur
         conn.commit()
-        log_sql("COMMIT")
     except Exception:
         conn.rollback()
-        log_sql("ROLLBACK")
         raise
 
 

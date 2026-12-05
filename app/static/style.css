@@ -49,7 +49,7 @@ body { -webkit-font-smoothing: antialiased; }
 h1, h2, h3, h4, h5 { color: var(--rx-text); font-weight: 600; letter-spacing: -.01em; }
 .text-muted, .form-text { color: var(--rx-muted) !important; }
 .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }  /* numbers in tables */
-.mono, code, pre { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; }
+.mono { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; }
 
 
 /* ---------- 3. Layout: sidebar + main area ---------- */
@@ -260,7 +260,7 @@ h1, h2, h3, h4, h5 { color: var(--rx-text); font-weight: 600; letter-spacing: -.
 .alert-success { background: var(--rx-ok-soft);      border-color: #cbe7d4; color: #14532d; }
 .alert-warning { background: var(--rx-warn-soft);    border-color: #f3dcb0; color: #78350f; }
 .alert-danger  { background: var(--rx-danger-soft);  border-color: #f2caca; color: #7f1d1d; }
-.alert-info, .alert-secondary { background: var(--rx-neutral-soft); border-color: #dbe1e7; color: #334155; }
+.alert-info { background: var(--rx-neutral-soft); border-color: #dbe1e7; color: #334155; }
 .flash-stack { margin-bottom: var(--rx-space); }
 
 
@@ -289,25 +289,13 @@ h1, h2, h3, h4, h5 { color: var(--rx-text); font-weight: 600; letter-spacing: -.
 .fill-progress > div { height: 100%; background: var(--rx-accent); border-radius: 2px; }
 
 
-/* ---------- 15. SQL code boxes ---------- */
-pre.sql {
-  white-space: pre-wrap; font-size: .82rem;
-  background: #f8fafb; color: #0f3d3a;
-  border: 1px solid var(--rx-border); border-left: 3px solid var(--rx-accent);
-  border-radius: var(--rx-radius-sm);
-  padding: .75rem 1rem;
-}
-.query-list .list-group-item { border-color: var(--rx-border); padding: .75rem 1rem; }
-.query-list .list-group-item.active { background: var(--rx-accent-soft); color: var(--rx-text); border-color: var(--rx-border); border-left: 3px solid var(--rx-accent); }
-
-
-/* ---------- 16. Login ---------- */
+/* ---------- 15. Login ---------- */
 .login-wrap { min-height: calc(100vh - 3rem); display: flex; align-items: center; justify-content: center; padding: 1.5rem; }
 .login-card { width: 100%; max-width: 380px; }
 .login-card .brand-icon { width: 48px; height: 48px; font-size: 1.5rem; border-radius: 12px; }
 
 
-/* ---------- 17. Print (receipt, recall call list) ---------- */
+/* ---------- 16. Print (receipt, recall call list) ---------- */
 @media print {
   body { background: #fff; }
   .has-sidebar .app-main { margin-left: 0; padding: 0; }

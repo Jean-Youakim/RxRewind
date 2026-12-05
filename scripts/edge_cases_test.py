@@ -135,7 +135,7 @@ def test_purchase_orders(c):
                                          unit_cost=[""]), "expected date cannot be before", "expected < order")
     same("no PO created by the bad forms", n, value("SELECT COUNT(*) FROM PURCHASE_ORDER"))
 
-    body = post(c, "/purchase-orders/new", dict(base, medicine_id=["3"], qty_ordered=["5"], unit_cost=[""]),
+    post(c, "/purchase-orders/new", dict(base, medicine_id=["3"], qty_ordered=["5"], unit_cost=[""]),
                 "created", "PO with automatic cost")
     po = value("SELECT MAX(po_id) FROM PURCHASE_ORDER")
     cost = value("SELECT unit_cost FROM PO_LINE WHERE po_id = %s", (po,))

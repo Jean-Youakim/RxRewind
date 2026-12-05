@@ -142,4 +142,3 @@ NOTES.md                 design decisions
    fills left.
 3. **Recalls > Trace** on recall #1: the patients to call, with phone numbers.
 4. **Time travel**: Panadol 500mg on a date 150 days ago shows $3.00 (today $3.50).
-5. **Show SQL** at the bottom of every page shows the exact statements that ran.
