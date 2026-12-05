@@ -20,7 +20,7 @@ inside one transaction each (`app/rules.py`).
 | Username | Password   | Role                                                                 |
 |----------|------------|----------------------------------------------------------------------|
 | `owner`  | `owner123` | owner: everything, including prices and employees                    |
-| `staff`  | `staff123` | staff: daily work; cannot change prices or manage employees          |
+| `staff`  | `staff123` | staff: daily work; cannot change medicines, prices or employees      |
 
 ## Setup
 

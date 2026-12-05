@@ -95,11 +95,9 @@ GRANT INSERT, UPDATE, DELETE ON rxrewind.SUPPLIER    TO 'staff'@'localhost';
 GRANT INSERT, DELETE ON rxrewind.INGREDIENT          TO 'staff'@'localhost';
 GRANT INSERT, DELETE ON rxrewind.INGREDIENT_INTERACTION TO 'staff'@'localhost';
 
--- medicines: staff may edit the details and the composition, but NOT the price
--- (only SELECT on MEDICINE_PRICE_HISTORY) and may not add or delete
--- a medicine (no INSERT / DELETE on MEDICINE).
-GRANT UPDATE ON rxrewind.MEDICINE                    TO 'staff'@'localhost';
-GRANT INSERT, DELETE ON rxrewind.MEDICINE_INGREDIENT TO 'staff'@'localhost';
+-- medicines: staff may only read them. No UPDATE on MEDICINE (so staff cannot
+-- switch off "requires prescription"), no change to the composition, no price
+-- change (only SELECT on MEDICINE_PRICE_HISTORY), no INSERT / DELETE of a medicine.
 
 -- Nothing is granted to staff on EMPLOYEE beyond reading the columns above:
 -- employees are managed by the owner only.
