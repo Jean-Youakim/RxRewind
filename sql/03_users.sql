@@ -62,7 +62,7 @@ GRANT SELECT ON rxrewind.V_MEDICINE_INTERACTION      TO 'staff'@'localhost';
 GRANT SELECT ON rxrewind.V_DUPLICATE_INGREDIENT      TO 'staff'@'localhost';
 GRANT SELECT ON rxrewind.V_RX_LINE_FILLS             TO 'staff'@'localhost';
 GRANT SELECT ON rxrewind.V_RECALL_TRACE              TO 'staff'@'localhost';
-GRANT SELECT (employee_id, full_name, username, role, hire_date, is_active)
+GRANT SELECT (employee_id, full_name, username, role, is_active)
       ON rxrewind.EMPLOYEE TO 'staff'@'localhost';
 
 -- ... and write only what the daily work needs:
