@@ -31,7 +31,7 @@ in class (Chapters 4 to 7).
   received, so two sales can never oversell a batch even without row locks.
 - **WITH CHECK OPTION.** The point of sale reads and decrements stock through
   `V_SELLABLE_BATCH` (not expired, not quarantined) WITH CHECK OPTION.
-- **GRANT / REVOKE.** `sql/03_users.sql` creates `owner` (all privileges) and `staff`
+- **GRANT.** `sql/03_users.sql` creates `owner` (all privileges) and `staff`
   (daily work, read-only medicines and prices, read-only employees).
   The app connects with the account that matches the logged-in role.
 - **Window functions removed** (time travel page): previous price and running stock are now

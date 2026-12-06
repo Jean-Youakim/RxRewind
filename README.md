@@ -9,7 +9,7 @@ COE 418 Database Systems project, LAU.
 
 The database follows the CDM / LDM v2 (15 entities, 19 tables) and uses only the
 SQL covered in class (Chapters 4 to 7): tables, keys, CHECK / UNIQUE / FOREIGN KEY
-constraints, views (one WITH CHECK OPTION), GRANT / REVOKE, SELECT / INSERT /
+constraints, views (one WITH CHECK OPTION), GRANT, SELECT / INSERT /
 UPDATE / DELETE and transactions. There are no triggers or stored procedures: the
 business rules (first-expiry-first-out selling, prescription limits, receiving
 stock, recalls, price history) are plain SQL statements run by the application
@@ -117,7 +117,7 @@ sql/01_schema.sql        19 tables: keys, CHECK, UNIQUE and FOREIGN KEY constrai
 sql/02_views.sql         8 views: current price, sellable batches (WITH CHECK OPTION), stock,
                          expiring soon, interactions, duplicate ingredients, prescription fills,
                          recall trace
-sql/03_users.sql         GRANT / REVOKE: owner and staff database accounts
+sql/03_users.sql         GRANT: owner and staff database accounts
 sql/04_seed.sql          sample data, plain INSERTs (dates relative to today)
 sql/05_queries.sql       labeled queries for the report and the presentation
 app/rules.py             business rules as plain SQL in one transaction: sale (FEFO +

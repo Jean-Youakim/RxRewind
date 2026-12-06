@@ -1,6 +1,6 @@
 -- =====================================================================
 -- RxRewind - 03_users.sql                             (COE 418, Chapter 6)
--- Access control with GRANT / REVOKE (discretionary access control).
+-- Access control with GRANT (discretionary access control).
 --
 -- Two database accounts mirror the two roles of the application:
 --   owner : everything on the rxrewind database
@@ -20,7 +20,6 @@
 
 DROP USER IF EXISTS 'owner'@'localhost';
 DROP USER IF EXISTS 'staff'@'localhost';
-DROP USER IF EXISTS 'rx_auditor'@'localhost';
 
 CREATE USER 'owner'@'localhost' IDENTIFIED BY 'owner123';
 CREATE USER 'staff'@'localhost' IDENTIFIED BY 'staff123';
@@ -101,18 +100,6 @@ GRANT INSERT, DELETE ON rxrewind.INGREDIENT_INTERACTION TO 'staff'@'localhost';
 
 -- Nothing is granted to staff on EMPLOYEE beyond reading the columns above:
 -- employees are managed by the owner only.
-
--- ---------------------------------------------------------------------
--- REVOKE example: an external auditor gets temporary read access to the
--- recall trace (e.g. during a Ministry inspection), which is then removed.
--- ---------------------------------------------------------------------
-CREATE USER 'rx_auditor'@'localhost' IDENTIFIED BY 'auditor_db_password';
-GRANT SELECT ON rxrewind.V_RECALL_TRACE TO 'rx_auditor'@'localhost';
-SHOW GRANTS FOR 'rx_auditor'@'localhost';
-
-REVOKE SELECT ON rxrewind.V_RECALL_TRACE FROM 'rx_auditor'@'localhost';
-SHOW GRANTS FOR 'rx_auditor'@'localhost';      -- only USAGE (= no privileges) is left
-DROP USER 'rx_auditor'@'localhost';
 
 -- what each role ended up with
 SHOW GRANTS FOR 'owner'@'localhost';

@@ -4,7 +4,7 @@ Usage (from the project folder):
     .venv\\Scripts\\python scripts\\run_sql.py                 # rebuild: 01_schema, 02_views, 04_seed
     .venv\\Scripts\\python scripts\\run_sql.py sql/05_queries.sql --force
 
-sql/03_users.sql (GRANT / REVOKE) is not part of the rebuild: it creates MySQL
+sql/03_users.sql (GRANT) is not part of the rebuild: it creates MySQL
 users, which needs an admin account, and it only has to be run once.
 
 The password is handed to the mysql client through the MYSQL_PWD variable of the
