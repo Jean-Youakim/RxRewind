@@ -94,8 +94,13 @@ def add_sale_line(cur, sale_id, patient_id, medicine_id, qty, rx_ref=None):
         if not rx_ref:
             raise RuleError(f"{med['name']} requires a prescription.")
         prescription_id, rx_line_no = rx_ref
+        # Lock this prescription until COMMIT/ROLLBACK (locking read): a second checkout
+        # using the SAME prescription waits here, so two sales cannot both use its last fill.
+        # (The row of PRESCRIPTION is locked: staff may UPDATE it, which FOR UPDATE requires.)
+        run(cur, "SELECT prescription_id FROM PRESCRIPTION WHERE prescription_id = %s FOR UPDATE",
+            (prescription_id,))
         rx = one(cur,
-                 "SELECT medicine_id, patient_id, status, qty_prescribed, fills_left, "
+                 "SELECT medicine_id, patient_id, status, qty_prescribed, fills_allowed, "
                  "       expiry_date < CURDATE() AS is_expired "
                  "FROM V_RX_LINE_FILLS WHERE prescription_id = %s AND line_no = %s",
                  (prescription_id, rx_line_no))
@@ -112,9 +117,12 @@ def add_sale_line(cur, sale_id, patient_id, medicine_id, qty, rx_ref=None):
             raise RuleError(f"{label} belongs to a different patient.")
         if qty > rx["qty_prescribed"]:
             raise RuleError(f"{label} allows at most {rx['qty_prescribed']} units per fill.")
-        # (not locked: two checkouts at the same instant could both use the last fill;
-        #  see NOTES.md, Known limitations)
-        if rx["fills_left"] <= 0:
+        # Count the fills with a locking read (FOR SHARE): unlike a plain SELECT, it
+        # sees the fills COMMITTED by the checkout we just waited for.
+        used = one(cur, "SELECT COUNT(*) AS n FROM SALE_LINE "
+                        "WHERE prescription_id = %s AND rx_line_no = %s FOR SHARE",
+                   (prescription_id, rx_line_no))["n"]
+        if rx["fills_allowed"] - used <= 0:
             raise RuleError(f"{label} has no fills left.")
 
     # 4. the sale line, with the price in force now
@@ -184,7 +192,9 @@ def receive_batch(cur, medicine_id, supplier_id, lot_number, received_date, expi
         raise RuleError("The unit cost cannot be negative.")
 
     if po_id:
-        po = one(cur, "SELECT supplier_id, status FROM PURCHASE_ORDER WHERE po_id = %s",
+        # Lock the order until COMMIT/ROLLBACK (locking read): a second delivery on the
+        # SAME order waits here, so two deliveries cannot both fill what is left to receive.
+        po = one(cur, "SELECT supplier_id, status FROM PURCHASE_ORDER WHERE po_id = %s FOR UPDATE",
                  (po_id,))
         if not po:
             raise RuleError("Purchase order not found.")
@@ -192,10 +202,13 @@ def receive_batch(cur, medicine_id, supplier_id, lot_number, received_date, expi
             raise RuleError("Cannot receive stock on a cancelled purchase order.")
         if po["status"] == "received":
             raise RuleError(f"Purchase order #{po_id} has already been fully received.")
+        # FOR SHARE (also a locking read) sees the deliveries COMMITTED by the one we
+        # waited for; a plain SELECT could read an older snapshot.
         line = one(cur,
                    "SELECT pl.medicine_id, pl.qty_ordered, "
                    "       (SELECT COALESCE(SUM(b.qty_received), 0) FROM BATCH b "
-                   "        WHERE b.po_id = pl.po_id AND b.po_line_no = pl.line_no) AS qty_done "
+                   "        WHERE b.po_id = pl.po_id AND b.po_line_no = pl.line_no "
+                   "        FOR SHARE) AS qty_done "
                    "FROM PO_LINE pl WHERE pl.po_id = %s AND pl.line_no = %s",
                    (po_id, po_line_no))
         if not line:
@@ -228,7 +241,8 @@ def receive_batch(cur, medicine_id, supplier_id, lot_number, received_date, expi
                       "SELECT COUNT(*) AS n FROM PO_LINE pl "
                       "WHERE pl.po_id = %s "
                       "  AND pl.qty_ordered > (SELECT COALESCE(SUM(b.qty_received), 0) FROM BATCH b "
-                      "                        WHERE b.po_id = pl.po_id AND b.po_line_no = pl.line_no)",
+                      "                        WHERE b.po_id = pl.po_id AND b.po_line_no = pl.line_no "
+                      "                        FOR SHARE)",
                       (po_id,))["n"]
         if missing == 0:
             run(cur, "UPDATE PURCHASE_ORDER SET status = 'received' WHERE po_id = %s", (po_id,))

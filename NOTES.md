@@ -119,14 +119,26 @@ constraints): the prescription is active and not expired, each fill gives at mos
 `qty_prescribed` units, and units are drawn only from non-expired, non-quarantined batches
 (view `V_SELLABLE_BATCH`). The current price is the view `V_CURRENT_PRICE`.
 
+## Simultaneous checkouts and deliveries (locking reads)
+
+Two transactions that overlap could each read the same "what is left" before either one
+commits. Three places are protected:
+
+- **Stock** cannot be oversold: `UPDATE ... SET qty_on_hand = qty_on_hand - ? WHERE
+  qty_on_hand >= ?` locks the batch row and re-checks the quantity (plus the CHECK on
+  `qty_on_hand`).
+- **The last fill of a prescription** (rule R2): `add_sale_line` first locks the PRESCRIPTION
+  row with `SELECT ... FOR UPDATE`, so a second checkout using the same prescription waits
+  until the first one commits; it then counts the fills with `SELECT ... FOR SHARE`, a
+  locking read that sees the fill just committed (a plain SELECT would read the older
+  snapshot of its transaction under REPEATABLE READ).
+- **The units left to receive on a purchase-order line**: `receive_batch` locks the
+  PURCHASE_ORDER row with `FOR UPDATE` and sums the delivered quantities with `FOR SHARE`.
+
+The PRESCRIPTION row (not PRESCRIPTION_LINE) is locked because `FOR UPDATE` needs the UPDATE
+privilege, which the staff account has on PRESCRIPTION only (`sql/03_users.sql`).
+
 ## Known limitations
 
-- **Simultaneous fills of one prescription line.** Stock cannot be oversold (CHECK on
-  `qty_on_hand` plus `UPDATE ... WHERE qty_on_hand >= ?`), but two checkouts at the same
-  instant could both use the last fill of a prescription line. The fix (locking reads) is
-  outside the course; with one counter this does not happen in practice.
-- **Simultaneous deliveries on one purchase-order line.** Two deliveries entered at the same
-  instant could both pass the "units left to receive" check. Same reason and same answer as
-  above: locking reads are outside the course, and one person receives stock at a time.
 - **No CSRF tokens on forms** (local-only course demo).
 - **Demo passwords** in `sql/03_users.sql` and `.env.example` must be changed for real use.
